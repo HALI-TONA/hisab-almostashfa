@@ -1,0 +1,204 @@
+import { Expense, Income, StockItem, StockMove, WorkerPayment } from './types';
+
+const AR_MONTHS = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export function todayISO(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function isValidISO(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+export function fmtMoney(n: number): string {
+  const sign = n < 0 ? '-' : '';
+  return `\u200E${sign}${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.س`;
+}
+
+export function fmtNumber(n: number): string {
+  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+export function monthLabel(iso: string): string {
+  const [y, m] = iso.split('-').map(Number);
+  return `${AR_MONTHS[m - 1]} ${y}`;
+}
+
+export function dayLabel(iso: string, now: Date = new Date()): string {
+  const today = todayISO(now);
+  if (iso === today) return 'اليوم';
+  const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (iso === todayISO(y)) return 'أمس';
+  const [, m, d] = iso.split('-').map(Number);
+  return `${d} ${AR_MONTHS[m - 1]}`;
+}
+
+export function fullDateLabel(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d} ${AR_MONTHS[m - 1]} ${y}`;
+}
+
+export function newId(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function getFinance(
+  expenses: Expense[],
+  incomes: Income[],
+  items: StockItem[],
+  now: Date = new Date(),
+) {
+  const today = todayISO(now);
+  const monthKey = today.slice(0, 7);
+  let balance = 0;
+  let monthIncome = 0;
+  let monthExpense = 0;
+  let todayIncome = 0;
+  let todayExpense = 0;
+
+  for (const i of incomes) {
+    balance += i.amount;
+    if (i.date.startsWith(monthKey)) monthIncome += i.amount;
+    if (i.date === today) todayIncome += i.amount;
+  }
+  for (const e of expenses) {
+    balance -= e.amount;
+    if (e.date.startsWith(monthKey)) monthExpense += e.amount;
+    if (e.date === today) todayExpense += e.amount;
+  }
+  const inventoryValue = items.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
+  const lowStock = items.filter((i) => i.quantity <= i.minQuantity);
+  return {
+    today,
+    monthKey,
+    balance,
+    monthIncome,
+    monthExpense,
+    monthNet: monthIncome - monthExpense,
+    todayIncome,
+    todayExpense,
+    inventoryValue,
+    lowStock,
+  };
+}
+
+export function groupExpensesByDate(expenses: Expense[]) {
+  const sorted = [...expenses].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const groups: { date: string; total: number; items: Expense[] }[] = [];
+  for (const e of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && last.date === e.date) {
+      last.items.push(e);
+      last.total += e.amount;
+    } else {
+      groups.push({ date: e.date, total: e.amount, items: [e] });
+    }
+  }
+  return groups;
+}
+
+export type Tx = {
+  id: string;
+  kind: 'in' | 'out';
+  title: string;
+  category: string;
+  amount: number;
+  date: string;
+};
+
+export function listTransactions(expenses: Expense[], incomes: Income[]): Tx[] {
+  const ins: Tx[] = incomes.map((i) => ({
+    id: `in:${i.id}`,
+    kind: 'in',
+    title: i.title,
+    category: i.source,
+    amount: i.amount,
+    date: i.date,
+  }));
+  const outs: Tx[] = expenses.map((e) => ({
+    id: `out:${e.id}`,
+    kind: 'out',
+    title: e.title,
+    category: e.category,
+    amount: e.amount,
+    date: e.date,
+  }));
+  return [...ins, ...outs].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+export function groupTransactions(txs: Tx[]) {
+  const groups: { date: string; net: number; items: Tx[] }[] = [];
+  for (const t of txs) {
+    const last = groups[groups.length - 1];
+    if (last && last.date === t.date) {
+      last.items.push(t);
+      last.net += t.kind === 'in' ? t.amount : -t.amount;
+    } else {
+      groups.push({
+        date: t.date,
+        net: t.kind === 'in' ? t.amount : -t.amount,
+        items: [t],
+      });
+    }
+  }
+  return groups;
+}
+
+export function parseAmount(v: string): number {
+  const n = Number(v.replace(/,/g, '').replace(/[^\d.]/g, ''));
+  return Number.isFinite(n) ? n : NaN;
+}
+
+export function itemValue(i: StockItem): number {
+  return i.quantity * i.unitPrice;
+}
+
+export function workerPaid(
+  payments: WorkerPayment[],
+  workerId: string,
+  monthKey: string,
+): number {
+  return payments
+    .filter((p) => p.workerId === workerId && p.date.startsWith(monthKey))
+    .reduce((s, p) => s + p.amount, 0);
+}
+
+export function workerLastPaid(payments: WorkerPayment[], workerId: string): string | undefined {
+  const dates = payments.filter((p) => p.workerId === workerId).map((p) => p.date);
+  if (dates.length === 0) return undefined;
+  return dates.sort().reverse()[0];
+}
+
+export function getSummary(expenses: Expense[], items: StockItem[], now: Date = new Date()) {
+  const f = getFinance(expenses, [], items, now);
+  return {
+    today: f.today,
+    monthTotal: f.monthExpense,
+    todayTotal: f.todayExpense,
+    inventoryValue: f.inventoryValue,
+    lowStock: f.lowStock,
+  };
+}
+
+export function recentMoves(moves: StockMove[], limit = 4): StockMove[] {
+  return [...moves].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, limit);
+}
