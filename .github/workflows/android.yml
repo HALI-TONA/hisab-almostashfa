@@ -1,0 +1,57 @@
+name: نسخة أندرويد (APK)
+
+# كل push على main أو تشغيل يدوي (Run workflow) يبني APK جديد ويحطه في نفس الـ Release
+# عشان التحديث ينزل فوق النسخة القديمة على التلفون.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: تنزيل الكود
+        uses: actions/checkout@v4
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: تجهيز Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: تنصيب الحزم
+        run: npm install --no-audit --no-fund
+
+      - name: تجهيز مشروع أندرويد
+        run: npx expo prebuild --platform android --no-install
+
+      - name: بناء APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: تحديث نسخة أندرويد في Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: أحدث نسخة أندرويد
+          body: |
+            نسخة جديدة من تطبيق حساب المستشفى.
+            نزّل الملف `app-release.apk` وثبّته فوق النسخة القديمة.
+            رقم التحديث: ${{ github.run_number }}
+          files: android/app/build/outputs/apk/release/app-release.apk
+          make_latest: true

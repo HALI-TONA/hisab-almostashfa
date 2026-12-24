@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "حساب المستشفى",
+    "slug": "hisab-almostashfa",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon-opt.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F1E7DC",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hisab.almostashfa"
+    },
+    "android": {
+      "package": "com.hisab.almostashfa",
+      "adaptiveIcon": {
+        "backgroundColor": "#3B2B23",
+        "foregroundImage": "./assets/icon-opt.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
