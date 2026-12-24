@@ -35,8 +35,22 @@ jobs:
       - name: تنصيب الحزم
         run: npm install --no-audit --no-fund
 
+      - name: تحديث رقم النسخة
+        run: |
+          node -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync('app.json','utf8'));a.expo.android.versionCode=${{ github.run_number }}+1;fs.writeFileSync('app.json',JSON.stringify(a,null,2));"
+
       - name: تجهيز مشروع أندرويد
         run: npx expo prebuild --platform android --no-install
+
+      - name: تركيب مفتاح التوقيع الثابت
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "مفتاح التوقيع (ANDROID_KEYSTORE_BASE64) غير موجود في Secrets"
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/debug.keystore
 
       - name: بناء APK
         run: |
