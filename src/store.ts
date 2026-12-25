@@ -175,6 +175,28 @@ export function useStore() {
     return null;
   }, []);
 
+  const updateIncome = useCallback((id: string, input: IncomeInput): string | null => {
+    const title = input.title.trim();
+    const amount = parseAmount(input.amount);
+    if (!title) return 'اكتب وصف الإيراد';
+    if (!(amount > 0)) return 'اكتب مبلغ صحيح أكبر من صفر';
+    setIncomes((prev) =>
+      prev.map((i) =>
+        i.id === id
+          ? {
+              ...i,
+              title,
+              source: input.source,
+              amount,
+              date: input.date,
+              note: input.note?.trim() || undefined,
+            }
+          : i,
+      ),
+    );
+    return null;
+  }, []);
+
   const deleteIncome = useCallback((id: string) => {
     setIncomes((prev) => prev.filter((i) => i.id !== id));
   }, []);
@@ -334,6 +356,7 @@ export function useStore() {
     addExpense,
     deleteExpense,
     addIncome,
+    updateIncome,
     deleteIncome,
     addItem,
     updateItem,
