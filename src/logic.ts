@@ -185,6 +185,27 @@ export function groupTransactions(txs: Tx[]) {
   return groups;
 }
 
+// تجميع الإيرادات باسم المتبرع: كل اسم بمبلغه الكلي وحركاته بالتاريخ.
+export function groupIncomesByDonor(incomes: Income[]) {
+  const map = new Map<string, { name: string; total: number; items: Income[] }>();
+  for (const i of incomes) {
+    const key = i.title.trim() || 'بدون اسم';
+    const g = map.get(key);
+    if (g) {
+      g.total += i.amount;
+      g.items.push(i);
+    } else {
+      map.set(key, { name: key, total: i.amount, items: [i] });
+    }
+  }
+  return [...map.values()]
+    .map((g) => ({
+      ...g,
+      items: [...g.items].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
+    }))
+    .sort((a, b) => b.total - a.total);
+}
+
 export function parseAmount(v: string): number {
   const n = Number(v.replace(/,/g, '').replace(/[^\d.]/g, ''));
   return Number.isFinite(n) ? n : NaN;
