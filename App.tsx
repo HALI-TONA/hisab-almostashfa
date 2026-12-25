@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TabBar, { TabKey } from './src/components/TabBar';
 import ExpensesScreen from './src/screens/ExpensesScreen';
 import HomeScreen from './src/screens/HomeScreen';
+import IncomeScreen from './src/screens/IncomeScreen';
 import InventoryScreen from './src/screens/InventoryScreen';
 import TreasuryScreen from './src/screens/TreasuryScreen';
 import WorkersScreen from './src/screens/WorkersScreen';
@@ -36,7 +37,7 @@ export default function App() {
               onOpenInventory={() => setTab('inventory')}
               onOpenWorkers={() => setTab('workers')}
               onAddIncome={() => {
-                setTab('treasury');
+                setTab('income');
                 setIncomeSignal((n) => n + 1);
               }}
               onAddExpense={() => {
@@ -56,6 +57,14 @@ export default function App() {
               onAdd={store.addIncome}
               onDeleteIncome={store.deleteIncome}
               onDeleteExpense={store.deleteExpense}
+              openAddSignal={incomeSignal}
+            />
+          ) : null}
+          {tab === 'income' ? (
+            <IncomeScreen
+              incomes={store.incomes}
+              onAdd={store.addIncome}
+              onDeleteIncome={store.deleteIncome}
               openAddSignal={incomeSignal}
             />
           ) : null}
