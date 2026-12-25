@@ -7,6 +7,7 @@ import {
   Button,
   ChipRow,
   ConfirmSheet,
+  DateField,
   EmptyState,
   ErrorText,
   Field,
@@ -347,13 +348,12 @@ export default function InventoryScreen({
           inputMode="numeric"
           hint="لما الكمية توصل لهذا الرقم يظهر تنبيه ناقص"
         />
-        <Field
+        <DateField
           label="تاريخ الانتهاء (اختياري)"
-          placeholder="2026-12-24"
           value={form.expiryDate}
-          onChangeText={(v) => set('expiryDate', v)}
-          keyboardType="numbers-and-punctuation"
-          hint="سنة-شهر-يوم"
+          onChange={(v) => set('expiryDate', v)}
+          allowEmpty
+          hint="اضغط واختار التاريخ من التقويم"
         />
         {error ? <ErrorText>{error}</ErrorText> : null}
       </Sheet>
@@ -393,14 +393,7 @@ export default function InventoryScreen({
           inputMode="numeric"
           autoFocus
         />
-        <Field
-          label="التاريخ"
-          placeholder="2026-12-24"
-          value={moveDate}
-          onChangeText={setMoveDate}
-          keyboardType="numbers-and-punctuation"
-          hint="سنة-شهر-يوم"
-        />
+        <DateField label="التاريخ" value={moveDate} onChange={setMoveDate} />
         <Field
           label="ملاحظة (اختياري)"
           placeholder={moveType === 'in' ? 'رقم الفاتورة أو المورد' : 'القسم أو الطبيب'}
