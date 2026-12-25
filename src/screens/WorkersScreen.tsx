@@ -7,6 +7,7 @@ import {
   Button,
   ChipRow,
   ConfirmSheet,
+  DateField,
   EmptyState,
   ErrorText,
   Field,
@@ -391,14 +392,7 @@ export default function WorkersScreen({
           keyboardType="numeric"
           inputMode="numeric"
         />
-        <Field
-          label="التاريخ"
-          placeholder="2026-12-24"
-          value={payDate}
-          onChangeText={setPayDate}
-          keyboardType="numbers-and-punctuation"
-          hint="سنة-شهر-يوم"
-        />
+        <DateField label="التاريخ" value={payDate} onChange={setPayDate} />
         <Field
           label="ملاحظة (اختياري)"
           placeholder="مثال: صيانة السبت"
