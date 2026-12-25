@@ -67,6 +67,9 @@ export const EXPENSE_CATEGORIES = [
 
 export const INCOME_SOURCES = ['تبرعات', 'مرتجع مصروف', 'خدمات', 'أخرى'];
 
+// المرتجع مصروف: يقلل المصروفات الكلية في التقرير (نفس شكل المستند المالي).
+export const REFUND_SOURCE = 'مرتجع مصروف';
+
 export const JOB_CATEGORIES = [
   'مدير عام',
   'مدير مالي',
