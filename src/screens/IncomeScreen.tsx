@@ -24,16 +24,18 @@ import {
 } from '../logic';
 import { IncomeInput } from '../store';
 import { cardShadow, colors, fabShadow, gradients, radius, type } from '../theme';
-import { INCOME_SOURCES, Income } from '../types';
+import { INCOME_SOURCES, Income, REFUND_SOURCE } from '../types';
 
 export default function IncomeScreen({
   incomes,
   onAdd,
+  onUpdateIncome,
   onDeleteIncome,
   openAddSignal,
 }: {
   incomes: Income[];
   onAdd: (input: IncomeInput) => string | null;
+  onUpdateIncome: (id: string, input: IncomeInput) => string | null;
   onDeleteIncome: (id: string) => void;
   openAddSignal: number;
 }) {
@@ -47,14 +49,16 @@ export default function IncomeScreen({
   const [date, setDate] = useState(todayStr);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [editTarget, setEditTarget] = useState<Income | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Income | null>(null);
 
-  function openForm() {
-    setTitle('');
-    setSource(INCOME_SOURCES[0]);
-    setAmount('');
-    setDate(todayStr);
-    setNote('');
+  function openForm(target?: Income) {
+    setEditTarget(target ?? null);
+    setTitle(target?.title ?? '');
+    setSource(target?.source ?? INCOME_SOURCES[0]);
+    setAmount(target ? String(target.amount) : '');
+    setDate(target?.date ?? todayStr);
+    setNote(target?.note ?? '');
     setError(null);
     setFormOpen(true);
   }
@@ -69,7 +73,9 @@ export default function IncomeScreen({
       setError('اختر التاريخ من التقويم');
       return;
     }
-    const err = onAdd({ title, source, amount, date, note });
+    const err = editTarget
+      ? onUpdateIncome(editTarget.id, { title, source, amount, date, note })
+      : onAdd({ title, source, amount, date, note });
     if (err) {
       setError(err);
       return;
@@ -78,6 +84,10 @@ export default function IncomeScreen({
   }
 
   const total = incomes.reduce((s, i) => s + i.amount, 0);
+  const donationsTotal = incomes
+    .filter((i) => i.source !== REFUND_SOURCE)
+    .reduce((s, i) => s + i.amount, 0);
+  const refundsTotal = total - donationsTotal;
   const donorCount = new Set(
     incomes.filter((i) => i.source === 'تبرعات').map((i) => i.title.trim()),
   ).size;
@@ -111,6 +121,11 @@ export default function IncomeScreen({
           <Text style={styles.heroValue} adjustsFontSizeToFit numberOfLines={1}>
             {fmtMoney(total)}
           </Text>
+          {refundsTotal > 0 ? (
+            <Text style={styles.heroNote}>
+              تبرعات {fmtMoney(donationsTotal)} · مرتجعات {fmtMoney(refundsTotal)}
+            </Text>
+          ) : null}
           <View style={styles.heroRow}>
             <View style={styles.heroMini}>
               <Text style={styles.heroMiniLabel}>عدد المتبرعين</Text>
@@ -185,10 +200,18 @@ export default function IncomeScreen({
                       </View>
                       <Text style={styles.amount}>+ {fmtMoney(i.amount)}</Text>
                       <Pressable
+                        onPress={() => openForm(i)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`تعديل ${i.title}`}
+                        style={styles.iconBtn}
+                      >
+                        <Icon name="edit" size={17} color={colors.accent} />
+                      </Pressable>
+                      <Pressable
                         onPress={() => setDeleteTarget(i)}
                         accessibilityRole="button"
                         accessibilityLabel={`حذف ${i.title}`}
-                        style={styles.deleteBtn}
+                        style={styles.iconBtn}
                       >
                         <Icon name="trash" size={18} color={colors.muted} />
                       </Pressable>
@@ -202,7 +225,7 @@ export default function IncomeScreen({
       </ScrollView>
 
       <Pressable
-        onPress={openForm}
+        onPress={() => openForm()}
         accessibilityRole="button"
         accessibilityLabel="سجل إيراد"
         style={({ pressed }) => [styles.fab, pressed && { opacity: 0.85 }]}
@@ -212,9 +235,11 @@ export default function IncomeScreen({
 
       <Sheet
         visible={formOpen}
-        title="إيراد جديد"
+        title={editTarget ? 'تعديل الإيراد' : 'إيراد جديد'}
         onClose={() => setFormOpen(false)}
-        footer={<Button label="حفظ الإيراد" onPress={save} />}
+        footer={
+          <Button label={editTarget ? 'حفظ التعديل' : 'حفظ الإيراد'} onPress={save} />
+        }
       >
         <Field
           label="اسم المتبرع أو وصف الإيراد"
@@ -304,6 +329,12 @@ const styles = StyleSheet.create({
     color: colors.onPrimary,
     textAlign: 'right',
     marginTop: 2,
+  },
+  heroNote: {
+    fontSize: 12,
+    color: colors.onPrimaryMuted,
+    textAlign: 'right',
+    marginTop: 4,
   },
   heroRow: {
     flexDirection: 'row-reverse',
@@ -410,8 +441,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: colors.success,
   },
-  deleteBtn: {
-    width: 40,
+  iconBtn: {
+    width: 38,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
