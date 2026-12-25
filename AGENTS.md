@@ -5,10 +5,13 @@ Built with Expo (React Native), runs on Android, iOS and web.
 
 ## Features (logic)
 
+- **الإيرادات (Income):** tab that lists all incomes grouped by donor name (name, total, count)
+  with every donation row (date, source, note, amount, delete). Search by donor name or note.
+  Hero card shows total income, donor count and income count. FAB adds an income.
 - **الخزينة (Treasury):** balance = all incomes minus all expenses.
   Incomes: title, source (تبرعات، مرتجع مصروف، خدمات، أخرى), amount (SDG), date, note.
   A refund (مرتجع مصروف) is recorded as an income, so it returns to the balance.
-  Screen shows balance, month income/expense, filter chips, and all transactions by day.
+  Screen shows balance, month income/expense, filter chips, search field, and all transactions by day.
 - **المصاريف (Expenses):** title, amount (SDG), category, date, optional note.
   Categories: أدوية ومستلزمات، رواتب، عمال يومية، كهرباء وماء، إيجار، صيانة، نقل، أخرى.
 - **المخزون (Inventory):** name, unit, quantity, unit price, minimum quantity, optional expiry date.
@@ -41,14 +44,18 @@ white circular FABs. Colors live in `src/theme.ts` (`colors`, `gradients`, `card
 - `src/types.ts` — data types and category/source/job/unit lists.
 - `src/report.ts` — data of the attached financial report (24/12/2026): 60 donor incomes
   (source تبرعات, note متبرع, each with its date), one refund income (مرتجع مصروف),
-  and 157 expense lines with dates. `useStore` loads it once per device on first launch
-  (AsyncStorage flag `hisab:seed:report-2026-12`) and never duplicates it.
+  and 157 expense lines with dates. `useStore` loads it when the seed key version changes
+  (AsyncStorage flag `hisab:seed:report-2026-12-v2`): seed ids replace the stored copies,
+  user-added items stay. Bump the key version whenever `src/report.ts` rows change.
 - `src/theme.ts` — colors, gradients, shadows, radius, type scale.
-- `src/components/` — `ui.tsx` (Button, Field, ChipRow, Sheet, ConfirmSheet, EmptyState),
-  `Icon.tsx` (SVG icons, no icon font — the preview proxy blocks font files),
-  `TabBar.tsx` (5 tabs: الرئيسية، الخزينة، المصاريف، المخزون، العمال).
-- `src/screens/` — `HomeScreen.tsx`, `TreasuryScreen.tsx`, `ExpensesScreen.tsx`,
-  `InventoryScreen.tsx`, `WorkersScreen.tsx`.
+- `src/components/` — `ui.tsx` (Button, Field, SearchField, DateField + CalendarModal, ChipRow,
+  Sheet, ConfirmSheet, EmptyState), `Icon.tsx` (SVG icons, no icon font — the preview proxy
+  blocks font files), `TabBar.tsx` (6 tabs: الرئيسية، الخزينة، الإيرادات، المصاريف، المخزون، العمال).
+  `Sheet` uses `KeyboardAvoidingView behavior="padding"` on all platforms so the keyboard
+  does not cover the form.
+- `src/screens/` — `HomeScreen.tsx`, `TreasuryScreen.tsx`, `IncomeScreen.tsx`,
+  `ExpensesScreen.tsx`, `InventoryScreen.tsx`, `WorkersScreen.tsx`. All date fields use
+  `DateField` (Arabic calendar picker, week starts Saturday) instead of typing the date.
 - `.github/workflows/android.yml` — builds an Android APK and updates the
   `android-latest` release asset `app-release.apk` on every push to `main` or manual run.
   It signs with a fixed key stored in the repository secret `ANDROID_KEYSTORE_BASE64`
