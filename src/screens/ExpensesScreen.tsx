@@ -10,9 +10,18 @@ import {
   EmptyState,
   ErrorText,
   Field,
+  SearchField,
   Sheet,
 } from '../components/ui';
-import { dayLabel, fmtMoney, groupExpensesByDate, isValidISO, monthLabel, todayISO } from '../logic';
+import {
+  dayLabel,
+  fmtMoney,
+  groupExpensesByDate,
+  isValidISO,
+  matchesSearch,
+  monthLabel,
+  todayISO,
+} from '../logic';
 import { ExpenseInput } from '../store';
 import { cardShadow, colors, fabShadow, gradients, radius, type } from '../theme';
 import { EXPENSE_CATEGORIES, Expense } from '../types';
@@ -30,6 +39,7 @@ export default function ExpensesScreen({
 }) {
   const insets = useSafeAreaInsets();
   const today = todayISO();
+  const [query, setQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
@@ -67,7 +77,11 @@ export default function ExpensesScreen({
     setFormOpen(false);
   }
 
-  const groups = groupExpensesByDate(expenses);
+  const searching = query.trim().length > 0;
+  const visibleExpenses = searching
+    ? expenses.filter((e) => matchesSearch(query, [e.title, e.category, e.note]))
+    : expenses;
+  const groups = groupExpensesByDate(visibleExpenses);
   const monthKey = today.slice(0, 7);
   const monthExpenses = expenses.filter((e) => e.date.startsWith(monthKey));
   const monthTotal = monthExpenses.reduce((sum, e) => sum + e.amount, 0);
@@ -101,14 +115,22 @@ export default function ExpensesScreen({
           </View>
         </LinearGradient>
 
+        <View style={{ marginTop: 14 }}>
+          <SearchField value={query} onChangeText={setQuery} placeholder="ابحث في البيان أو التصنيف" />
+        </View>
+
         {groups.length === 0 ? (
           <View style={{ marginTop: 20 }}>
             <EmptyState
-              icon="receipt"
-              title="ما في مصاريف مسجلة"
-              body="سجل مصاريف الكهرباء والماء والرواتب والصيانة وأي شيء آخر."
-              actionLabel="سجل مصروف"
-              onAction={openForm}
+              icon={searching ? 'search' : 'receipt'}
+              title={searching ? 'ما في نتيجة للبحث' : 'ما في مصاريف مسجلة'}
+              body={
+                searching
+                  ? 'جرب كلمة ثانية أو جزء من البيان أو التصنيف.'
+                  : 'سجل مصاريف الكهرباء والماء والرواتب والصيانة وأي شيء آخر.'
+              }
+              actionLabel={searching ? undefined : 'سجل مصروف'}
+              onAction={searching ? undefined : openForm}
             />
           </View>
         ) : (
