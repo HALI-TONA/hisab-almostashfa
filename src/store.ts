@@ -1,7 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { monthLabel, newId, parseAmount, todayISO } from './logic';
+import { REPORT_EXPENSES, REPORT_INCOMES, REPORT_SEED_KEY } from './report';
 import { Expense, Income, StockItem, StockMove, Worker, WorkerPayment } from './types';
+
+function mergeSeed<T extends { id: string }>(current: T[], seed: T[]): T[] {
+  const ids = new Set(current.map((x) => x.id));
+  const missing = seed.filter((x) => !ids.has(x.id));
+  return missing.length ? [...current, ...missing] : current;
+}
 
 const KEYS = {
   expenses: 'hisab:expenses',
@@ -67,19 +74,27 @@ export function useStore() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [e, i, m, inc, w, p] = await Promise.all([
+      const [e, i, m, inc, w, p, seeded] = await Promise.all([
         readList<Expense>(KEYS.expenses),
         readList<StockItem>(KEYS.items),
         readList<StockMove>(KEYS.moves),
         readList<Income>(KEYS.incomes),
         readList<Worker>(KEYS.workers),
         readList<WorkerPayment>(KEYS.payments),
+        AsyncStorage.getItem(REPORT_SEED_KEY),
       ]);
       if (!alive) return;
-      setExpenses(e);
+      // أول تشغيل بعد التحديث: نزل بيانات التقرير المالي مرة واحدة.
+      if (!seeded) {
+        setExpenses(mergeSeed(e, REPORT_EXPENSES));
+        setIncomes(mergeSeed(inc, REPORT_INCOMES));
+        AsyncStorage.setItem(REPORT_SEED_KEY, '1').catch(() => {});
+      } else {
+        setExpenses(e);
+        setIncomes(inc);
+      }
       setItems(i);
       setMoves(m);
-      setIncomes(inc);
       setWorkers(w);
       setPayments(p);
       setReady(true);
