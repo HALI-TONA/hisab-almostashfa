@@ -1,8 +1,7 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fullDateLabel, isValidISO, monthLabel, todayISO } from '../logic';
 import { cardShadow, colors, radius, type } from '../theme';
 import Icon, { IconName } from './Icon';
 
@@ -122,6 +122,199 @@ export function SearchField({
   );
 }
 
+const WEEKDAYS = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'];
+const p2 = (n: number) => String(n).padStart(2, '0');
+
+function CalendarModal({
+  visible,
+  value,
+  allowEmpty,
+  onPick,
+  onClear,
+  onClose,
+}: {
+  visible: boolean;
+  value: string;
+  allowEmpty?: boolean;
+  onPick: (iso: string) => void;
+  onClear?: () => void;
+  onClose: () => void;
+}) {
+  const base = isValidISO(value) ? value : todayISO();
+  const [cursor, setCursor] = useState(base.slice(0, 7));
+
+  useEffect(() => {
+    if (visible) setCursor((isValidISO(value) ? value : todayISO()).slice(0, 7));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  const [y, m] = cursor.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  // الأسبوع يبدأ من السبت (السبت في اليمين).
+  const offset = (first.getDay() + 1) % 7;
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const cells: (number | null)[] = [...Array(offset).fill(null)];
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (number | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  const today = todayISO();
+
+  function shiftMonth(delta: number) {
+    const dt = new Date(y, m - 1 + delta, 1);
+    setCursor(`${dt.getFullYear()}-${p2(dt.getMonth() + 1)}`);
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.calRoot}>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="إغلاق" />
+        <View style={styles.calCard}>
+          <View style={styles.calHeader}>
+            <Pressable
+              onPress={() => shiftMonth(1)}
+              accessibilityRole="button"
+              accessibilityLabel="الشهر التالي"
+              style={styles.calNavBtn}
+            >
+              <Icon name="chevronLeft" size={20} color={colors.ink} />
+            </Pressable>
+            <Text style={styles.calTitle}>{monthLabel(cursor)}</Text>
+            <Pressable
+              onPress={() => shiftMonth(-1)}
+              accessibilityRole="button"
+              accessibilityLabel="الشهر السابق"
+              style={styles.calNavBtn}
+            >
+              <Icon name="chevronRight" size={20} color={colors.ink} />
+            </Pressable>
+          </View>
+          <View style={styles.calWeekRow}>
+            {WEEKDAYS.map((w) => (
+              <Text key={w} style={styles.calWeekday}>
+                {w}
+              </Text>
+            ))}
+          </View>
+          {weeks.map((week, wi) => (
+            <View key={wi} style={styles.calWeekRow}>
+              {week.map((day, di) => {
+                if (day === null) {
+                  return <View key={di} style={styles.calCell} />;
+                }
+                const iso = `${y}-${p2(m)}-${p2(day)}`;
+                const selected = iso === base;
+                const isToday = iso === today;
+                return (
+                  <Pressable
+                    key={di}
+                    onPress={() => onPick(iso)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${day} ${monthLabel(cursor)}`}
+                    accessibilityState={{ selected }}
+                    style={styles.calCell}
+                  >
+                    <View
+                      style={[
+                        styles.calDay,
+                        isToday && styles.calDayToday,
+                        selected && styles.calDaySelected,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.calDayText,
+                          isToday && { color: colors.accent, fontWeight: '700' },
+                          selected && { color: colors.onPrimary, fontWeight: '800' },
+                        ]}
+                      >
+                        {day}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+          <View style={styles.calFooter}>
+            <Pressable
+              onPress={() => onPick(today)}
+              accessibilityRole="button"
+              style={styles.calFooterBtn}
+            >
+              <Text style={styles.calFooterText}>اليوم</Text>
+            </Pressable>
+            {allowEmpty && onClear ? (
+              <Pressable
+                onPress={onClear}
+                accessibilityRole="button"
+                style={styles.calFooterBtn}
+              >
+                <Text style={styles.calFooterText}>مسح التاريخ</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={onClose}
+              accessibilityRole="button"
+              style={styles.calFooterBtn}
+            >
+              <Text style={[styles.calFooterText, { color: colors.muted }]}>إلغاء</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function DateField({
+  label,
+  value,
+  onChange,
+  hint,
+  allowEmpty,
+}: {
+  label: string;
+  value: string;
+  onChange: (iso: string) => void;
+  hint?: string;
+  allowEmpty?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const valid = isValidISO(value);
+  return (
+    <View style={styles.fieldWrap}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${valid ? fullDateLabel(value) : 'اختر التاريخ من التقويم'}`}
+        style={({ pressed }) => [styles.dateBox, pressed && { opacity: 0.8 }]}
+      >
+        <Icon name="calendar" size={20} color={colors.accent} />
+        <Text style={[styles.dateText, !valid && { color: '#A89583' }]}>
+          {valid ? fullDateLabel(value) : 'اختر التاريخ من التقويم'}
+        </Text>
+      </Pressable>
+      {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
+      <CalendarModal
+        visible={open}
+        value={value}
+        allowEmpty={allowEmpty}
+        onPick={(iso) => {
+          onChange(iso);
+          setOpen(false);
+        }}
+        onClear={() => {
+          onChange('');
+          setOpen(false);
+        }}
+        onClose={() => setOpen(false)}
+      />
+    </View>
+  );
+}
+
 export function ChipRow({
   options,
   value,
@@ -226,10 +419,7 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.modalRoot}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidingView style={styles.modalRoot} behavior="padding">
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="إغلاق" />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.handle} />
@@ -346,6 +536,119 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     lineHeight: 20,
   },
+  dateBox: {
+    minHeight: 54,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: '#FFFDF9',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 10,
+  },
+  dateText: {
+    flex: 1,
+    fontSize: 17,
+    color: colors.ink,
+    textAlign: 'right',
+  },
+  calRoot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  calCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#F8F0E6',
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 14,
+    gap: 4,
+    ...cardShadow,
+  },
+  calHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  calNavBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  calTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  calWeekRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+  },
+  calWeekday: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.muted,
+    paddingVertical: 4,
+  },
+  calCell: {
+    flex: 1,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calDay: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calDayToday: {
+    borderWidth: 1,
+    borderColor: colors.accent,
+  },
+  calDaySelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+    borderWidth: 1,
+  },
+  calDayText: {
+    fontSize: 15,
+    color: colors.ink,
+  },
+  calFooter: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+    gap: 8,
+  },
+  calFooterBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calFooterText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.accent,
+  },
   chipRow: {
     flexDirection: 'row-reverse',
     flexWrap: 'wrap',
@@ -437,7 +740,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8F0E6',
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
-    maxHeight: '90%',
+    maxHeight: '100%',
+    flexShrink: 1,
     paddingTop: 8,
   },
   handle: {
