@@ -345,6 +345,15 @@ export function useStore() {
     [workers],
   );
 
+  const restoreBackup = useCallback((data: any) => {
+    if (Array.isArray(data?.expenses)) setExpenses(data.expenses);
+    if (Array.isArray(data?.items)) setItems(data.items);
+    if (Array.isArray(data?.moves)) setMoves(data.moves);
+    if (Array.isArray(data?.incomes)) setIncomes(data.incomes);
+    if (Array.isArray(data?.workers)) setWorkers(data.workers);
+    if (Array.isArray(data?.payments)) setPayments(data.payments);
+  }, []);
+
   return {
     ready,
     expenses,
@@ -366,6 +375,7 @@ export function useStore() {
     updateWorker,
     deleteWorker,
     payWorker,
+    restoreBackup,
     today: todayISO(),
   };
 }
