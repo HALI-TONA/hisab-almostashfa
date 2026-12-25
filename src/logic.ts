@@ -123,7 +123,27 @@ export type Tx = {
   category: string;
   amount: number;
   date: string;
+  note?: string;
 };
+
+// تطبيع النص العربي للبحث: يتجاهل التشكيل ويوحد الحروف المتشابهة.
+export function normalizeSearch(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .trim();
+}
+
+// البحث بكلمة أو أكثر: كل كلمة لازم تظهر في واحد من الحقول.
+export function matchesSearch(query: string, parts: (string | undefined)[]): boolean {
+  const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const hay = normalizeSearch(parts.filter(Boolean).join(' '));
+  return words.every((w) => hay.includes(w));
+}
 
 export function listTransactions(expenses: Expense[], incomes: Income[]): Tx[] {
   const ins: Tx[] = incomes.map((i) => ({
@@ -133,6 +153,7 @@ export function listTransactions(expenses: Expense[], incomes: Income[]): Tx[] {
     category: i.source,
     amount: i.amount,
     date: i.date,
+    note: i.note,
   }));
   const outs: Tx[] = expenses.map((e) => ({
     id: `out:${e.id}`,
@@ -141,6 +162,7 @@ export function listTransactions(expenses: Expense[], incomes: Income[]): Tx[] {
     category: e.category,
     amount: e.amount,
     date: e.date,
+    note: e.note,
   }));
   return [...ins, ...outs].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
