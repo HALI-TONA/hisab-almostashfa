@@ -1,24 +1,16 @@
-import { StyleSheet, Text, View, ScrollView, TextInput, Alert, Platform } from 'react-native';
-import { useState } from 'react';
-import { fmtMoney } from '../logic';
-import { colors, gradients, setActiveTheme } from '../theme';
-import { ThemeKey, AppSettings } from '../settings';
-import { writeSettings } from '../settings';
-import { LinearGradient } from 'expo-linear-gradient';
-import Button from '../components/ui';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
-import * as FileSystem from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
+import { Button, Field } from '../components/ui';
+import { fmtMoney, getFinance } from '../logic';
+import { AppSettings, DEFAULT_SETTINGS, ThemePreset } from '../settings';
+import { shareFile } from '../share';
+import { colors, radius, THEMES } from '../theme';
+import { Expense, Income, StockItem, StockMove, Worker, WorkerPayment } from '../types';
 
-const THEMES: { key: ThemeKey; label: string; swatch: string }[] = [
-  { key: 'brown', label: 'بني دافئ', swatch: '#6B4A3A' },
-  { key: 'green', label: 'أخضر', swatch: '#3F6B3F' },
-  { key: 'blue', label: 'أزرق', swatch: '#2E5C8A' },
-  { key: 'purple', label: 'بنفسجي', swatch: '#6B4A8A' },
-  { key: 'dark', label: 'داكن', swatch: '#1C1815' },
-];
-
-const CURRENCIES = ['ج.س', 'دولار', 'يورو', 'ريال', 'درهم'];
+const THEME_KEYS: ThemePreset[] = ['brown', 'green', 'blue', 'purple', 'dark'];
+const CURRENCIES = ['ج.س', 'ر.س', 'د.إ', 'ج.م', '$'];
 
 export default function SettingsScreen({
   settings,
@@ -34,28 +26,36 @@ export default function SettingsScreen({
   payments,
 }: {
   settings: AppSettings;
-  onChange: (p: Partial<AppSettings>) => void;
+  onChange: (next: Partial<AppSettings>) => void;
   onClose: () => void;
   onOpenReport: () => void;
   onResetData: () => void;
-  incomes: any[];
-  expenses: any[];
-  items: any[];
-  moves: any[];
-  workers: any[];
-  payments: any[];
+  incomes: Income[];
+  expenses: Expense[];
+  items: StockItem[];
+  moves: StockMove[];
+  workers: Worker[];
+  payments: WorkerPayment[];
 }) {
-  const [hospitalName, setHospitalName] = useState(settings.hospitalName);
-  const [currency, setCurrency] = useState(settings.currency);
+  const insets = useSafeAreaInsets();
+  const [name, setName] = useState(settings.hospitalName);
+  const [message, setMessage] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
-  function applyTheme(key: ThemeKey) {
-    setActiveTheme(key);
-    onChange({ theme: key });
+  const f = useMemo(() => getFinance(expenses, incomes, items), [expenses, incomes, items]);
+
+  function saveName() {
+    const v = name.trim();
+    if (!v) {
+      setMessage('اكتب اسم المستشفى');
+      return;
+    }
+    onChange({ hospitalName: v });
+    setMessage('تم حفظ الاسم');
   }
 
   async function backup() {
-    const payload = {
-      version: 1,
+    const data = {
       exportedAt: new Date().toISOString(),
       incomes,
       expenses,
@@ -63,156 +63,288 @@ export default function SettingsScreen({
       moves,
       workers,
       payments,
-      settings,
     };
-    const json = JSON.stringify(payload, null, 2);
-    try {
-      const path = `${FileSystem.cacheDirectory}hisab-backup.json`;
-      await FileSystem.writeAsStringAsync(path, json);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(path, { mimeType: 'application/json' });
-      } else {
-        Alert.alert('تم', 'تم إنشاء ملف النسخة الاحتياطية');
-      }
-    } catch (e) {
-      Alert.alert('خطأ', String(e));
-    }
-  }
-
-  function saveName() {
-    onChange({ hospitalName: hospitalName.trim() || settings.hospitalName });
-  }
-  function saveCurrency(c: string) {
-    setCurrency(c);
-    onChange({ currency: c });
+    const err = await shareFile(
+      `hisab-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify(data, null, 2),
+      'application/json',
+      'نسخة احتياطية',
+    );
+    setMessage(err ?? 'تم تجهيز النسخة الاحتياطية. اختر مكان الحفظ.');
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-      <View style={styles.header}>
-        <Button onPress={onClose} style={styles.backBtn}>
-          <Icon name="chevronRight" size={20} color={colors.primary} />
-        </Button>
-        <Text style={styles.title}>الإعدادات</Text>
-      </View>
-
-      <Section title="المظهر (الثيم)">
-        <View style={styles.swatchRow}>
-          {THEMES.map((t) => (
-            <Button
-              key={t.key}
-              onPress={() => applyTheme(t.key)}
-              style={[styles.swatch, settings.theme === t.key && styles.swatchActive]}
-            >
-              <View style={[styles.swatchDot, { backgroundColor: t.swatch }]} />
-              <Text style={styles.swatchLabel}>{t.label}</Text>
-            </Button>
-          ))}
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: insets.top + 16,
+          paddingHorizontal: 16,
+          paddingBottom: 30,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.topBar}>
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
+          >
+            <Icon name="chevronRight" size={20} color={colors.onPrimary} />
+            <Text style={styles.backText}>رجوع</Text>
+          </Pressable>
+          <Text style={styles.title}>الإعدادات</Text>
         </View>
-        <Text style={styles.hint}>يُطبق الثيم عند إعادة تشغيل التطبيق.</Text>
-      </Section>
+        <Text style={styles.sub}>المظهر والاسم والعملة والنسخ الاحتياطي</Text>
 
-      <Section title="اسم المستشفى">
-        <TextInput
-          value={hospitalName}
-          onChangeText={setHospitalName}
-          onBlur={saveName}
-          style={styles.input}
-          textAlign="right"
-        />
-      </Section>
-
-      <Section title="العملة">
-        <View style={styles.chipRow}>
-          {CURRENCIES.map((c) => (
-            <Button
-              key={c}
-              onPress={() => saveCurrency(c)}
-              style={[styles.chip, currency === c && styles.chipActive]}
-            >
-              <Text style={[styles.chipTxt, currency === c && styles.chipTxtActive]}>{c}</Text>
-            </Button>
-          ))}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>الألوان والمظهر</Text>
+          <Text style={styles.hint}>اختر الثيم اللي يريحك. يُطبَّق عند إعادة تشغيل التطبيق.</Text>
+          <View style={styles.themeRow}>
+            {THEME_KEYS.map((k) => {
+              const active = settings.theme === k;
+              const t = THEMES[k];
+              return (
+                <Pressable
+                  key={k}
+                  onPress={() => onChange({ theme: k })}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.themeItem, active && styles.themeItemActive]}
+                >
+                  <View style={[styles.swatch, { backgroundColor: t.colors.primary }]}>
+                    <View style={[styles.swatchDot, { backgroundColor: t.colors.accent }]} />
+                  </View>
+                  <Text style={[styles.themeName, active && { color: t.colors.primary }]}>
+                    {t.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
-      </Section>
 
-      <Section title="التقرير">
-        <Button onPress={onOpenReport} style={styles.rowBtn}>
-          <Icon name="chart" size={18} color={colors.primary} />
-          <Text style={styles.rowBtnTxt}>فتح التقرير</Text>
-        </Button>
-      </Section>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>اسم المستشفى</Text>
+          <Field label="الاسم الظاهر في الرئيسية" value={name} onChangeText={setName} placeholder="حساب مستشفى الجلدية" />
+          <Button label="حفظ الاسم" onPress={saveName} variant="soft" />
+        </View>
 
-      <Section title="النسخ الاحتياطي">
-        <Button onPress={backup} style={styles.rowBtn}>
-          <Icon name="arrowDownLeft" size={18} color={colors.primary} />
-          <Text style={styles.rowBtnTxt}>تصدير نسخة احتياطية (JSON)</Text>
-        </Button>
-      </Section>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>العملة</Text>
+          <Text style={styles.hint}>تظهر مع كل المبالغ في التطبيق.</Text>
+          <View style={styles.chipRow}>
+            {CURRENCIES.map((c) => {
+              const active = settings.currency === c;
+              return (
+                <Pressable
+                  key={c}
+                  onPress={() => onChange({ currency: c })}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.chip, active && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{c}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
-      <Section title="منطقة الخطر">
-        <Button
-          onPress={() => {
-            Alert.alert('تأكيد', 'سيتم حذف جميع البيانات. متابعة؟', [
-              { text: 'إلغاء', style: 'cancel' },
-              { text: 'حذف', style: 'destructive', onPress: onResetData },
-            ]);
-          }}
-          style={[styles.rowBtn, { borderColor: colors.danger }]}
-        >
-          <Icon name="trash" size={18} color={colors.danger} />
-          <Text style={[styles.rowBtnTxt, { color: colors.danger }]}>إعادة تعيين جميع البيانات</Text>
-        </Button>
-      </Section>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>التقرير المالي</Text>
+          <Text style={styles.hint}>
+            الرصيد الحالي {fmtMoney(f.balance)} · {incomes.length} إيراد · {expenses.length} مصروف
+          </Text>
+          <Button label="فتح التقرير" onPress={onOpenReport} variant="primary" />
+        </View>
 
-      <Section title="اقتراحات for تحسينات مستقبلية">
-        {[
-          'تحديد ميزانية شهرية (حد أعلى للمصروفات) مع تنبيه عند تجاوزها.',
-          'تصدير التقرير PDF (حاليًا CSV/Word).',
-          'نسخ احتياطي سحابي (Google Drive / iCloud).',
-          'إشعارات لتواريخ انتهاء صلاحية المخزون.',
-          'قفل التطبيق بكلمة مرور / بصمة.',
-          'حسابات متعددة (مستخدمون/صلاحيات).',
-          'طباعة recibos/فواتير.',
-          'رسوم بيانية (مصروفات حسب الفئة، اتجاهات شهرية).',
-          'خصوصية: إخفاء المبالغ في الوضع العام.',
-        ].map((s, i) => (
-          <Text key={i} style={styles.suggestion}>• {s}</Text>
-        ))}
-      </Section>
-    </ScrollView>
-  );
-}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>النسخ الاحتياطي</Text>
+          <Text style={styles.hint}>صدّر كل البيانات في ملف JSON واحتفظ به في مكان آمن.</Text>
+          <Button label="تصدير نسخة احتياطية" onPress={backup} variant="soft" />
+        </View>
 
-function Section({ title, children }: { title: string; children: any }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {children}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>إعادة تعيين البيانات</Text>
+          <Text style={styles.hint}>
+            يحذف كل الإيرادات والمصروفات والمخزون والعمال من الجهاز. لا يمكن التراجع.
+          </Text>
+          {confirmReset ? (
+            <View style={styles.confirmRow}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label="تأكيد الحذف"
+                  onPress={() => {
+                    setConfirmReset(false);
+                    onResetData();
+                    setMessage('تم حذف البيانات');
+                  }}
+                  variant="primary"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button label="إلغاء" onPress={() => setConfirmReset(false)} variant="outline" />
+              </View>
+            </View>
+          ) : (
+            <Button label="حذف كل البيانات" onPress={() => setConfirmReset(true)} variant="outline" />
+          )}
+        </View>
+
+        {message ? <Text style={styles.message}>{message}</Text> : null}
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>اقتراحات لتحسين الميزانية</Text>
+          <Text style={styles.hint}>• إضافة ميزانية شهرية (حد أقصى للمصروفات) مع تنبيه عند تجاوزها.</Text>
+          <Text style={styles.hint}>• تقرير PDF (طباعة) وتقرير شهري مختصر.</Text>
+          <Text style={styles.hint}>• نسخ احتياطي سحابي (Google Drive) ومزامنة بين أجهزة.</Text>
+          <Text style={styles.hint}>• إشعارات (تذكير إدخال المصاريف، نواقص المخزون).</Text>
+          <Text style={styles.hint}>• كلمة مرور / قفل التطبيق.</Text>
+          <Text style={styles.hint}>• حسابات متعددة (مستخدمون) وصلاحيات.</Text>
+          <Text style={styles.hint}>• إعدادات الطابعة والطباعة المباشرة.</Text>
+          <Text style={styles.hint}>• وضع الخصوصية (إخفاء المبالغ).</Text>
+          <Text style={styles.hint}>• رسوم بيانية (منحنيات) للإيرادات والمصروفات.</Text>
+        </View>
+
+        <Text style={styles.footNote}>
+          الإعدادات الافتراضية: {THEMES[DEFAULT_SETTINGS.theme].name} · {DEFAULT_SETTINGS.currency}
+        </Text>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  header: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginBottom: 12 },
-  backBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  title: { fontSize: 20, fontWeight: '700', color: colors.text },
-  section: { backgroundColor: colors.surface, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: colors.border },
-  sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.text, textAlign: 'right', marginBottom: 8 },
-  swatchRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 },
-  swatch: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface2 },
-  swatchActive: { borderColor: colors.primary, backgroundColor: colors.surface },
-  swatchDot: { width: 18, height: 18, borderRadius: 9 },
-  swatchLabel: { fontSize: 12, color: colors.text },
-  hint: { fontSize: 11, color: colors.textMuted, textAlign: 'right', marginTop: 6 },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 10, color: colors.text, backgroundColor: colors.surface2, fontSize: 15 },
-  chipRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface2 },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipTxt: { fontSize: 13, color: colors.text },
-  chipTxtActive: { color: '#fff', fontWeight: '700' },
-  rowBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface2 },
-  rowBtnTxt: { fontSize: 14, color: colors.text, fontWeight: '600' },
-  suggestion: { fontSize: 13, color: colors.textMuted, textAlign: 'right', paddingVertical: 2, lineHeight: 20 },
+  topBar: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 4,
+  },
+  backBtn: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primary,
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  backText: {
+    color: colors.onPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  title: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: colors.ink,
+    textAlign: 'right',
+  },
+  sub: {
+    marginTop: 2,
+    fontSize: 14,
+    color: colors.muted,
+    textAlign: 'right',
+  },
+  card: {
+    marginTop: 14,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 16,
+    gap: 10,
+  },
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.ink,
+    textAlign: 'right',
+  },
+  hint: {
+    fontSize: 13,
+    color: colors.muted,
+    textAlign: 'right',
+    lineHeight: 20,
+  },
+  themeRow: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  themeItem: {
+    alignItems: 'center',
+    gap: 6,
+    padding: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    minWidth: 70,
+  },
+  themeItemActive: {
+    borderColor: colors.line,
+    backgroundColor: colors.surfaceAlt,
+  },
+  swatch: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+  },
+  themeName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.ink,
+  },
+  chipRow: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    minHeight: 42,
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  chipText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.ink,
+  },
+  chipTextActive: {
+    color: colors.onPrimary,
+  },
+  confirmRow: {
+    flexDirection: 'row-reverse',
+    gap: 10,
+  },
+  message: {
+    marginTop: 14,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.success,
+    textAlign: 'right',
+  },
+  footNote: {
+    marginTop: 16,
+    fontSize: 12,
+    color: colors.muted,
+    textAlign: 'right',
+  },
 });
