@@ -18,6 +18,7 @@ export type IconName =
   | 'bell'
   | 'briefcase'
   | 'calendar'
+  | 'search'
   | 'chart';
 
 const ICONS: Record<IconName, ReactNode> = {
@@ -62,6 +63,12 @@ const ICONS: Record<IconName, ReactNode> = {
     <>
       <Line x1="18" y1="6" x2="6" y2="18" />
       <Line x1="6" y1="6" x2="18" y2="18" />
+    </>
+  ),
+  search: (
+    <>
+      <Circle cx="11" cy="11" r="7" />
+      <Line x1="21" y1="21" x2="16.65" y2="16.65" />
     </>
   ),
   alert: (
