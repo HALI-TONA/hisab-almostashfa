@@ -2,7 +2,7 @@ import { Expense, Income } from './types';
 
 // بيانات التقرير المالي المرفق (تقرير 24/12/2026).
 // تنزل مرة واحدة على الجهاز مع أول تشغيل بعد التحديث، وما تتكرر بعد كده.
-export const REPORT_SEED_KEY = 'hisab:seed:report-2026-12';
+export const REPORT_SEED_KEY = 'hisab:seed:report-2026-12-v2';
 
 // [التاريخ, اسم المتبرع, المبلغ]
 const INCOME_ROWS: [string, string, number][] = [
