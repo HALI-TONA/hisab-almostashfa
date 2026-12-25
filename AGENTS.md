@@ -6,12 +6,26 @@ Built with Expo (React Native), runs on Android, iOS and web.
 ## Features (logic)
 
 - **الإيرادات (Income):** tab that lists all incomes grouped by donor name (name, total, count)
-  with every donation row (date, source, note, amount, delete). Search by donor name or note.
-  Hero card shows total income, donor count and income count. FAB adds an income.
-- **الخزينة (Treasury):** balance = all incomes minus all expenses.
+  with every donation row (date, source, note, amount, edit, delete). Search by donor name or note.
+  Hero card shows total income (تبرعات + مرتجعات), donor count and income count. FAB adds an income.
+  Every income row has a pencil (تعديل) that opens the same form filled with its data.
+- **الخزينة (Treasury):** balance = total donations minus net expenses.
   Incomes: title, source (تبرعات، مرتجع مصروف، خدمات، أخرى), amount (SDG), date, note.
-  A refund (مرتجع مصروف) is recorded as an income, so it returns to the balance.
-  Screen shows balance, month income/expense, filter chips, search field, and all transactions by day.
+  A refund (مرتجع مصروف) is recorded as an income and is subtracted from expenses
+  (`totalExpenses = expensesGross - refunds`), so it returns to the balance and matches
+  the financial document: تبرعات 35,235,000 − صافي مصروفات 26,054,607 = رصيد 9,180,393.
+  Screen shows balance, total donations, total expenses (net), month donations and month
+  expenses (net), filter chips, search field, and all transactions by day. Income rows
+  can be edited or deleted.
+- **التقرير (Report):** tab «التقرير» with the overall totals (تبرعات, صافي المصروفات, الرصيد),
+  a period chip (كل الفترة or any month with data) with its summary (تبرعات, مرتجعات,
+  صافي المصروفات, الرصيد), and two tables like the financial document:
+  income table (تاريخ، المتبرع، القيمة، الرصيد التراكمي) and expense table
+  (تاريخ، البيان، القيمة) with refund rows as negative lines and totals rows.
+  Export: «نسخ الجدول» copies TSV (pastes into Excel/Word), «تصدير Excel» shares a UTF-8
+  BOM CSV, «تصدير Word» shares an RTL HTML .doc (downloads on web). Logic in
+  `src/reportDocs.ts`, sharing in `src/share.ts` (expo-clipboard, expo-sharing,
+  expo-file-system).
 - **المصاريف (Expenses):** title, amount (SDG), category, date, optional note.
   Categories: أدوية ومستلزمات، رواتب، عمال يومية، كهرباء وماء، إيجار، صيانة، نقل، أخرى.
 - **المخزون (Inventory):** name, unit, quantity, unit price, minimum quantity, optional expiry date.
@@ -42,6 +56,9 @@ white circular FABs. Colors live in `src/theme.ts` (`colors`, `gradients`, `card
 - `src/store.ts` — `useStore` hook: loading, saving and all data actions.
 - `src/logic.ts` — pure helpers: money/date format, finance summary, grouping, worker totals.
 - `src/types.ts` — data types and category/source/job/unit lists.
+- `src/reportDocs.ts` — pure report builders: `summarize`, `incomeLines`, `expenseLines`,
+  `reportTSV`, `reportCSV`, `reportWordHTML`. `src/share.ts` — copy text and share/download
+  files (native share sheet on Android, browser download on web).
 - `src/report.ts` — data of the attached financial report (24/12/2026): 60 donor incomes
   (source تبرعات, note متبرع, each with its date), one refund income (مرتجع مصروف),
   and 157 expense lines with dates. `useStore` loads it when the seed key version changes
@@ -50,11 +67,11 @@ white circular FABs. Colors live in `src/theme.ts` (`colors`, `gradients`, `card
 - `src/theme.ts` — colors, gradients, shadows, radius, type scale.
 - `src/components/` — `ui.tsx` (Button, Field, SearchField, DateField + CalendarModal, ChipRow,
   Sheet, ConfirmSheet, EmptyState), `Icon.tsx` (SVG icons, no icon font — the preview proxy
-  blocks font files), `TabBar.tsx` (6 tabs: الرئيسية، الخزينة، الإيرادات، المصاريف، المخزون، العمال).
+  blocks font files), `TabBar.tsx` (7 tabs: الرئيسية، الخزينة، الإيرادات، المصاريف، المخزون، العمال، التقرير).
   `Sheet` uses `KeyboardAvoidingView behavior="padding"` on all platforms so the keyboard
   does not cover the form.
 - `src/screens/` — `HomeScreen.tsx`, `TreasuryScreen.tsx`, `IncomeScreen.tsx`,
-  `ExpensesScreen.tsx`, `InventoryScreen.tsx`, `WorkersScreen.tsx`. All date fields use
+  `ExpensesScreen.tsx`, `InventoryScreen.tsx`, `WorkersScreen.tsx`, `ReportScreen.tsx`. All date fields use
   `DateField` (Arabic calendar picker, week starts Saturday) instead of typing the date.
 - `.github/workflows/android.yml` — builds an Android APK and updates the
   `android-latest` release asset `app-release.apk` on every push to `main` or manual run.
