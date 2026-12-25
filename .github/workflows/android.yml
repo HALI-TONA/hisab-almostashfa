@@ -76,9 +76,10 @@ jobs:
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
-            --out app-release-final.apk app-release.apk
-          "${BT}apksigner" verify --verbose --min-sdk-version 21 --max-sdk-version 36 --print-certs app-release-final.apk
-          "${BT}zipalign" -c -P 16 4 app-release-final.apk
+            --out app-signed.apk app-release.apk
+          "${BT}apksigner" verify --verbose --min-sdk-version 21 --max-sdk-version 36 --print-certs app-signed.apk
+          "${BT}zipalign" -c -P 16 4 app-signed.apk
+          mv -f app-signed.apk app-release.apk
 
       - name: تحديث نسخة أندرويد في Releases
         uses: softprops/action-gh-release@v2
@@ -90,5 +91,5 @@ jobs:
             نزّل الملف `app-release.apk` وثبّته.
             لو في نسخة قديمة على التلفون امسحها أول مرة، وبعد كده التحديثات بتنزل فوق بعض.
             رقم التحديث: ${{ github.run_number }}
-          files: android/app/build/outputs/apk/release/app-release-final.apk
+          files: android/app/build/outputs/apk/release/app-release.apk
           make_latest: true
