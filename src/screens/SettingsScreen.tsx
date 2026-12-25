@@ -18,6 +18,7 @@ export default function SettingsScreen({
   onClose,
   onOpenReport,
   onResetData,
+  onRestoreData,
   incomes,
   expenses,
   items,
@@ -30,6 +31,7 @@ export default function SettingsScreen({
   onClose: () => void;
   onOpenReport: () => void;
   onResetData: () => void;
+  onRestoreData: (data: any) => void;
   incomes: Income[];
   expenses: Expense[];
   items: StockItem[];
@@ -39,6 +41,10 @@ export default function SettingsScreen({
 }) {
   const insets = useSafeAreaInsets();
   const [name, setName] = useState(settings.hospitalName);
+  const [budgetInput, setBudgetInput] = useState(String(settings.monthlyBudget || ''));
+  const [pinInput, setPinInput] = useState(settings.pin || '');
+  const [importText, setImportText] = useState('');
+  const [showImport, setShowImport] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -52,6 +58,34 @@ export default function SettingsScreen({
     }
     onChange({ hospitalName: v });
     setMessage('تم حفظ الاسم');
+  }
+
+  function saveBudget() {
+    const n = Number(budgetInput.replace(/,/g, ''));
+    if (!Number.isFinite(n) || n < 0) {
+      setMessage('اكتب ميزانية صحيحة');
+      return;
+    }
+    onChange({ monthlyBudget: n });
+    setMessage('تم حفظ الميزانية');
+  }
+
+  function savePin() {
+    const v = pinInput.trim().replace(/[^0-9]/g, '');
+    onChange({ pin: v });
+    setMessage(v ? 'تم تعيين رمز PIN' : 'تم إلغاء رمز PIN');
+  }
+
+  function doImport() {
+    try {
+      const data = JSON.parse(importText);
+      onRestoreData(data);
+      setMessage('تم استيراد البيانات');
+      setShowImport(false);
+      setImportText('');
+    } catch {
+      setMessage('ملف JSON غير صالح');
+    }
   }
 
   async function backup() {
@@ -165,6 +199,71 @@ export default function SettingsScreen({
         </View>
 
         <View style={styles.card}>
+          <Text style={styles.cardTitle}>الميزانية الشهرية</Text>
+          <Text style={styles.hint}>حد أقصى لمصروفات الشهر (0 = بدون حد). يظهر تنبيه عند التجاوز.</Text>
+          <Field
+            label="الميزانية (ج.س)"
+            value={budgetInput}
+            onChangeText={setBudgetInput}
+            placeholder="0"
+            keyboardType="numeric"
+          />
+          <Button label="حفظ الميزانية" onPress={saveBudget} variant="soft" />
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>وضع الخصوصية</Text>
+          <Text style={styles.hint}>إخفاء المبالغ في الشاشات (يُطبَّق فوراً).</Text>
+          <Button
+            label={settings.privacyMode ? 'إيقاف إخفاء المبالغ' : 'إخفاء المبالغ'}
+            onPress={() => onChange({ privacyMode: !settings.privacyMode })}
+            variant="soft"
+          />
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>قفل التطبيق (PIN)</Text>
+          <Text style={styles.hint}>أدخل رمزاً (أرقام) لقفل التطبيق عند فتحه. اتركه فارغاً لإلغاء القفل.</Text>
+          <Field
+            label="رمز PIN"
+            value={pinInput}
+            onChangeText={(v) => setPinInput(v.replace(/[^0-9]/g, ''))}
+            placeholder="4 أرقام"
+            keyboardType="number-pad"
+            secureTextEntry
+            maxLength={8}
+          />
+          <Button label="حفظ الرمز" onPress={savePin} variant="soft" />
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>استيراد نسخة احتياطية</Text>
+          <Text style={styles.hint}>الصق محتوى ملف JSON (الذي تم تصديره) ثم اضغط استيراد.</Text>
+          {showImport ? (
+            <>
+              <Field
+                label="محتوى JSON"
+                value={importText}
+                onChangeText={setImportText}
+                placeholder="{ ... }"
+                multiline
+                style={{ minHeight: 120, textAlign: 'right' }}
+              />
+              <View style={styles.confirmRow}>
+                <View style={{ flex: 1 }}>
+                  <Button label="استيراد" onPress={doImport} variant="primary" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button label="إلغاء" onPress={() => setShowImport(false)} variant="outline" />
+                </View>
+              </View>
+            </>
+          ) : (
+            <Button label="استيراد من JSON" onPress={() => setShowImport(true)} variant="soft" />
+          )}
+        </View>
+
+        <View style={styles.card}>
           <Text style={styles.cardTitle}>إعادة تعيين البيانات</Text>
           <Text style={styles.hint}>
             يحذف كل الإيرادات والمصروفات والمخزون والعمال من الجهاز. لا يمكن التراجع.
@@ -195,15 +294,12 @@ export default function SettingsScreen({
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>اقتراحات لتحسين الميزانية</Text>
-          <Text style={styles.hint}>• إضافة ميزانية شهرية (حد أقصى للمصروفات) مع تنبيه عند تجاوزها.</Text>
+          <Text style={styles.hint}>• تم: ميزانية شهرية، وضع الخصوصية، قفل PIN، استيراد/تصدير، رسوم بيانية.</Text>
           <Text style={styles.hint}>• تقرير PDF (طباعة) وتقرير شهري مختصر.</Text>
           <Text style={styles.hint}>• نسخ احتياطي سحابي (Google Drive) ومزامنة بين أجهزة.</Text>
           <Text style={styles.hint}>• إشعارات (تذكير إدخال المصاريف، نواقص المخزون).</Text>
-          <Text style={styles.hint}>• كلمة مرور / قفل التطبيق.</Text>
           <Text style={styles.hint}>• حسابات متعددة (مستخدمون) وصلاحيات.</Text>
           <Text style={styles.hint}>• إعدادات الطابعة والطباعة المباشرة.</Text>
-          <Text style={styles.hint}>• وضع الخصوصية (إخفاء المبالغ).</Text>
-          <Text style={styles.hint}>• رسوم بيانية (منحنيات) للإيرادات والمصروفات.</Text>
         </View>
 
         <Text style={styles.footNote}>
