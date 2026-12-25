@@ -7,6 +7,7 @@ import {
   Button,
   ChipRow,
   ConfirmSheet,
+  DateField,
   EmptyState,
   ErrorText,
   Field,
@@ -216,14 +217,7 @@ export default function ExpensesScreen({
           <Text style={styles.label}>التصنيف</Text>
           <ChipRow options={EXPENSE_CATEGORIES} value={category} onChange={setCategory} />
         </View>
-        <Field
-          label="التاريخ"
-          placeholder="2026-12-24"
-          value={date}
-          onChangeText={setDate}
-          keyboardType="numbers-and-punctuation"
-          hint="سنة-شهر-يوم"
-        />
+        <DateField label="التاريخ" value={date} onChange={setDate} />
         <Field
           label="ملاحظة (اختياري)"
           placeholder="رقم الفاتورة أو أي تفصيل"
