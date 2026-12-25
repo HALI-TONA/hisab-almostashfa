@@ -3,11 +3,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme';
 import Icon, { IconName } from './Icon';
 
-export type TabKey = 'home' | 'treasury' | 'expenses' | 'inventory' | 'workers';
+export type TabKey = 'home' | 'treasury' | 'income' | 'expenses' | 'inventory' | 'workers';
 
 const TABS: { key: TabKey; label: string; icon: IconName }[] = [
   { key: 'home', label: 'الرئيسية', icon: 'home' },
   { key: 'treasury', label: 'الخزينة', icon: 'wallet' },
+  { key: 'income', label: 'الإيرادات', icon: 'arrowDownLeft' },
   { key: 'expenses', label: 'المصاريف', icon: 'receipt' },
   { key: 'inventory', label: 'المخزون', icon: 'cube' },
   { key: 'workers', label: 'العمال', icon: 'users' },
@@ -44,7 +45,10 @@ export default function TabBar({
                   <Icon name={t.icon} size={21} color="#D5C5B8" strokeWidth={1.9} />
                 </View>
               )}
-              <Text numberOfLines={1} style={[styles.label, selected && styles.labelActive]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.label, selected && styles.labelActive]}
+              >
                 {t.label}
               </Text>
             </Pressable>
@@ -54,8 +58,6 @@ export default function TabBar({
     </View>
   );
 }
-
-const shadow = { boxShadow: '0 12px 28px rgba(43,28,21,0.28)', elevation: 8 } as object;
 
 const styles = StyleSheet.create({
   wrap: {
@@ -70,7 +72,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 8,
     alignItems: 'center',
-    ...shadow,
+    ...({
+      boxShadow: '0 12px 28px rgba(43,28,21,0.28)',
+      elevation: 8,
+    } as object),
   },
   tab: {
     flex: 1,
@@ -95,7 +100,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '500',
     color: '#C9B8AA',
   },
