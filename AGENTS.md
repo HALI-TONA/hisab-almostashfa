@@ -39,6 +39,10 @@ white circular FABs. Colors live in `src/theme.ts` (`colors`, `gradients`, `card
 - `src/store.ts` — `useStore` hook: loading, saving and all data actions.
 - `src/logic.ts` — pure helpers: money/date format, finance summary, grouping, worker totals.
 - `src/types.ts` — data types and category/source/job/unit lists.
+- `src/report.ts` — data of the attached financial report (24/12/2026): 60 donor incomes
+  (source تبرعات, note متبرع, each with its date), one refund income (مرتجع مصروف),
+  and 157 expense lines with dates. `useStore` loads it once per device on first launch
+  (AsyncStorage flag `hisab:seed:report-2026-12`) and never duplicates it.
 - `src/theme.ts` — colors, gradients, shadows, radius, type scale.
 - `src/components/` — `ui.tsx` (Button, Field, ChipRow, Sheet, ConfirmSheet, EmptyState),
   `Icon.tsx` (SVG icons, no icon font — the preview proxy blocks font files),
