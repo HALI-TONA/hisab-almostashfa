@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon, { IconName } from '../components/Icon';
 import { SectionTitle } from '../components/ui';
-import { dayLabel, fmtMoney, getFinance, monthLabel } from '../logic';
+import { dayLabel, fmtMoney, getFinance, monthLabel, monthlyBreakdown } from '../logic';
 import { cardShadow, colors, fabShadow, gradients, radius } from '../theme';
 import { Expense, Income, StockItem } from '../types';
 
@@ -44,6 +44,7 @@ export default function HomeScreen({
   items,
   workerCount,
   hospitalName,
+  monthlyBudget,
   onOpenTreasury,
   onOpenExpenses,
   onOpenInventory,
@@ -59,6 +60,7 @@ export default function HomeScreen({
   items: StockItem[];
   workerCount: number;
   hospitalName?: string;
+  monthlyBudget?: number;
   onOpenTreasury: () => void;
   onOpenExpenses: () => void;
   onOpenInventory: () => void;
@@ -73,6 +75,20 @@ export default function HomeScreen({
   const f = getFinance(expenses, incomes, items);
   const recent = [...expenses].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
   const low = f.lowStock.slice(0, 4);
+  const months = monthlyBreakdown(incomes, expenses).slice(-6);
+  const maxBar = Math.max(1, ...months.map((m) => Math.max(m.donations, m.expensesNet)));
+  const expiring = items
+    .filter((i) => i.expiryDate)
+    .map((i) => {
+      const days = Math.ceil((new Date(i.expiryDate!).getTime() - Date.now()) / 86400000);
+      return { item: i, days };
+    })
+    .filter((x) => x.days <= 30)
+    .sort((a, b) => a.days - b.days)
+    .slice(0, 4);
+  const budget = monthlyBudget && monthlyBudget > 0 ? monthlyBudget : 0;
+  const budgetPct = budget > 0 ? Math.min(100, (f.monthExpense / budget) * 100) : 0;
+  const budgetOver = budget > 0 && f.monthExpense > budget;
 
   return (
     <ScrollView
@@ -131,6 +147,30 @@ export default function HomeScreen({
           <QuickAction icon="users" label="العمال" onPress={onOpenWorkers} />
           <QuickAction icon="cube" label="المخزون" onPress={onOpenInventory} />
         </View>
+
+        {budget > 0 ? (
+          <View style={[styles.monthsCard, budgetOver && { borderColor: colors.danger, backgroundColor: colors.dangerSoft }]}>
+            <View style={styles.monthsIcon}>
+              <Icon name="wallet" size={20} color={budgetOver ? colors.danger : colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.monthsTitle}>ميزانية الشهر</Text>
+              <Text style={styles.monthsBody}>
+                {fmtMoney(f.monthExpense)} من {fmtMoney(budget)}
+                {budgetOver ? ' · تجاوزت الميزانية' : ''}
+              </Text>
+              <View style={{ marginTop: 8, height: 8, borderRadius: 4, backgroundColor: colors.line, overflow: 'hidden' }}>
+                <View
+                  style={{
+                    width: `${budgetPct}%`,
+                    height: '100%',
+                    backgroundColor: budgetOver ? colors.danger : colors.success,
+                  }}
+                />
+              </View>
+            </View>
+          </View>
+        ) : null}
 
         <Pressable
           onPress={onOpenMonths}
@@ -251,6 +291,50 @@ export default function HomeScreen({
             </View>
           </LinearGradient>
         </Pressable>
+
+        <View style={styles.budgetCard}>
+          <Text style={styles.budgetTitle}>رسوم بيانية (آخر 6 شهور)</Text>
+          <Text style={styles.budgetHint}>تبرعات (أخضر) ومصروفات (أحمر)</Text>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-end', gap: 8, height: 110, marginTop: 8 }}>
+            {months.map((m) => {
+              const hIn = (m.donations / maxBar) * 90;
+              const hOut = (m.expensesNet / maxBar) * 90;
+              return (
+                <View key={m.month} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                  <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-end', gap: 2, height: 90 }}>
+                    <View style={{ width: 6, height: Math.max(2, hIn), backgroundColor: colors.success, borderRadius: 3 }} />
+                    <View style={{ width: 6, height: Math.max(2, hOut), backgroundColor: colors.danger, borderRadius: 3 }} />
+                  </View>
+                  <Text style={{ fontSize: 9, color: colors.muted }}>{m.month.slice(5)}</Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        {expiring.length > 0 ? (
+          <View>
+            <SectionTitle title="أدوية قريبة الانتهاء" actionLabel="المخزون" onAction={onOpenInventory} />
+            <View style={styles.listCard}>
+              {expiring.map(({ item, days }, idx) => (
+                <View
+                  key={item.id}
+                  style={[styles.row, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}
+                >
+                  <View style={styles.rowIconWarn}>
+                    <Icon name="alert" size={16} color={colors.warning} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowTitle}>{item.name}</Text>
+                    <Text style={styles.rowSub}>
+                      ينتهي خلال {days} يوم · {item.expiryDate}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         {low.length > 0 ? (
           <View>
