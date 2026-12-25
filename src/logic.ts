@@ -1,5 +1,5 @@
 import { Expense, Income, REFUND_SOURCE, StockItem, StockMove, WorkerPayment } from './types';
-import { getCurrencySymbol } from './settings';
+import { getCurrencySymbol, isPrivacyMode } from './settings';
 
 const AR_MONTHS = [
   'يناير',
@@ -31,6 +31,7 @@ export function isValidISO(s: string): boolean {
 }
 
 export function fmtMoney(n: number): string {
+  if (isPrivacyMode()) return '••••';
   const sign = n < 0 ? '-' : '';
   return `\u200E${sign}${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${getCurrencySymbol()}`;
 }
