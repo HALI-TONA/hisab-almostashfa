@@ -4,10 +4,12 @@ import { monthLabel, newId, parseAmount, todayISO } from './logic';
 import { REPORT_EXPENSES, REPORT_INCOMES, REPORT_SEED_KEY } from './report';
 import { Expense, Income, StockItem, StockMove, Worker, WorkerPayment } from './types';
 
+// بيانات التقرير تتحدث نسخة جديدة: أي حركة من التقرير القديم تنبدل بنسختها المصححة.
+// الحركات اللي أضافها المستخدم ما تتغير.
 function mergeSeed<T extends { id: string }>(current: T[], seed: T[]): T[] {
-  const ids = new Set(current.map((x) => x.id));
-  const missing = seed.filter((x) => !ids.has(x.id));
-  return missing.length ? [...current, ...missing] : current;
+  const seedIds = new Set(seed.map((x) => x.id));
+  const kept = current.filter((x) => !seedIds.has(x.id));
+  return [...kept, ...seed];
 }
 
 const KEYS = {
