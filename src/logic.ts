@@ -1,4 +1,5 @@
 import { Expense, Income, REFUND_SOURCE, StockItem, StockMove, WorkerPayment } from './types';
+import { getCurrencySymbol } from './settings';
 
 const AR_MONTHS = [
   'يناير',
@@ -31,7 +32,7 @@ export function isValidISO(s: string): boolean {
 
 export function fmtMoney(n: number): string {
   const sign = n < 0 ? '-' : '';
-  return `\u200E${sign}${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.س`;
+  return `\u200E${sign}${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${getCurrencySymbol()}`;
 }
 
 export function fmtNumber(n: number): string {
@@ -229,6 +230,27 @@ export function groupIncomesByDonor(incomes: Income[]) {
 }
 
 // الشهور اللي فيها حركات (YYYY-MM) من الأحدث للأقدم.
+// تفكيك شهري: كل شهر مع تبرعاته ومرتجعاته ومصروفاته (قبل/بعد المرتجع) ورصيده.
+export function monthlyBreakdown(incomes: Income[], expenses: Expense[]) {
+  const months = dataMonths(incomes, expenses).slice().reverse(); // تصاعدي (الأقدم أولاً)
+  return months.map((m) => {
+    let donations = 0;
+    let refunds = 0;
+    let expensesGross = 0;
+    for (const i of incomes) {
+      if (!i.date.startsWith(m)) continue;
+      if (i.source === REFUND_SOURCE) refunds += i.amount;
+      else donations += i.amount;
+    }
+    for (const e of expenses) {
+      if (e.date.startsWith(m)) expensesGross += e.amount;
+    }
+    const expensesNet = expensesGross - refunds;
+    const balance = donations - expensesNet;
+    return { month: m, donations, refunds, expensesGross, expensesNet, balance };
+  });
+}
+
 export function dataMonths(incomes: Income[], expenses: Expense[]): string[] {
   const set = new Set<string>();
   for (const i of incomes) set.add(i.date.slice(0, 7));
