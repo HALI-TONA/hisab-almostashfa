@@ -40,6 +40,15 @@ Built with Expo (React Native), runs on Android, iOS and web.
   Card shows amount received this month and last payment day.
 - **الرئيسية (Home):** treasury balance, month income/expense, quick actions,
   inventory value, low-stock count and list (quantity <= min quantity), last 5 expenses.
+  Shows the full budget (الميزانية الكاملة = sum of all months) with a button to
+  "حسابات الشهر", and a button to "الإعدادات".
+- **حسابات الشهر (Month Accounts):** screen reached from the home button "حسابات الشهر";
+  lists every month with data (تبرعات, مصروفات, رصيد) and a total row named
+  "الميزانية الكاملة".
+- **الإعدادات (Settings):** reached from the home button "الإعدادات". Theme presets
+  (brown/green/blue/purple/dark, applied on next launch), hospital name, currency,
+  open report, JSON backup export, reset all data, and a list of suggested future
+  improvements.
 - Data is stored on the device with AsyncStorage (keys `hisab:*`). No backend.
 
 ## Design
@@ -71,7 +80,8 @@ white circular FABs. Colors live in `src/theme.ts` (`colors`, `gradients`, `card
   `Sheet` uses `KeyboardAvoidingView behavior="padding"` on all platforms so the keyboard
   does not cover the form.
 - `src/screens/` — `HomeScreen.tsx`, `TreasuryScreen.tsx`, `IncomeScreen.tsx`,
-  `ExpensesScreen.tsx`, `InventoryScreen.tsx`, `WorkersScreen.tsx`, `ReportScreen.tsx`. All date fields use
+  `ExpensesScreen.tsx`, `InventoryScreen.tsx`, `WorkersScreen.tsx`, `ReportScreen.tsx`,
+  `MonthAccountsScreen.tsx`, `SettingsScreen.tsx`. All date fields use
   `DateField` (Arabic calendar picker, week starts Saturday) instead of typing the date.
 - `.github/workflows/android.yml` — builds an Android APK and updates the
   `android-latest` release asset `app-release.apk` on every push to `main` or manual run.
