@@ -7,6 +7,7 @@ import {
   Button,
   ChipRow,
   ConfirmSheet,
+  DateField,
   EmptyState,
   ErrorText,
   Field,
@@ -278,14 +279,7 @@ export default function TreasuryScreen({
           keyboardType="numeric"
           inputMode="numeric"
         />
-        <Field
-          label="التاريخ"
-          placeholder="2026-12-24"
-          value={date}
-          onChangeText={setDate}
-          keyboardType="numbers-and-punctuation"
-          hint="سنة-شهر-يوم"
-        />
+        <DateField label="التاريخ" value={date} onChange={setDate} />
         <Field
           label="ملاحظة (اختياري)"
           placeholder="رقم الإيصال أو أي تفصيل"
