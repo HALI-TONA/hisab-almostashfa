@@ -10,6 +10,7 @@ import {
   EmptyState,
   ErrorText,
   Field,
+  SearchField,
   Sheet,
 } from '../components/ui';
 import {
@@ -19,6 +20,7 @@ import {
   groupTransactions,
   isValidISO,
   listTransactions,
+  matchesSearch,
   todayISO,
 } from '../logic';
 import { IncomeInput } from '../store';
@@ -48,6 +50,7 @@ export default function TreasuryScreen({
   const todayStr = todayISO();
   const f = getFinance(expenses, incomes, [], new Date());
   const [filter, setFilter] = useState(FILTERS[0]);
+  const [query, setQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [source, setSource] = useState(INCOME_SOURCES[0]);
@@ -86,7 +89,11 @@ export default function TreasuryScreen({
   }
 
   const kind = filter === 'إيرادات' ? 'in' : filter === 'مصاريف' ? 'out' : 'all';
-  const txs = listTransactions(expenses, incomes).filter((t) => kind === 'all' || t.kind === kind);
+  const searching = query.trim().length > 0;
+  const txs = listTransactions(expenses, incomes).filter(
+    (t) =>
+      (kind === 'all' || t.kind === kind) && matchesSearch(query, [t.title, t.category, t.note]),
+  );
   const groups = groupTransactions(txs);
 
   return (
@@ -136,15 +143,28 @@ export default function TreasuryScreen({
         <View style={{ marginTop: 14 }}>
           <ChipRow options={FILTERS} value={filter} onChange={setFilter} />
         </View>
+        <View style={{ marginTop: 12 }}>
+          <SearchField value={query} onChangeText={setQuery} placeholder="ابحث باسم المتبرع أو البيان" />
+        </View>
 
         {groups.length === 0 ? (
           <View style={{ marginTop: 20 }}>
             <EmptyState
-              icon="wallet"
-              title={filter === 'مصاريف' ? 'ما في مصاريف' : 'ما في حركات في الخزينة'}
-              body="سجل التبرعات والإيرادات والمرتجعات والمصاريف عشان تعرف الرصيد المتبقي."
-              actionLabel="سجل إيراد"
-              onAction={openForm}
+              icon={searching ? 'search' : 'wallet'}
+              title={
+                searching
+                  ? 'ما في نتيجة للبحث'
+                  : filter === 'مصاريف'
+                    ? 'ما في مصاريف'
+                    : 'ما في حركات في الخزينة'
+              }
+              body={
+                searching
+                  ? 'جرب كلمة ثانية أو جزء من الاسم أو البيان.'
+                  : 'سجل التبرعات والإيرادات والمرتجعات والمصاريف عشان تعرف الرصيد المتبقي.'
+              }
+              actionLabel={searching ? undefined : 'سجل إيراد'}
+              onAction={searching ? undefined : openForm}
             />
           </View>
         ) : (
