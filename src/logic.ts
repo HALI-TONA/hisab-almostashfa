@@ -1,4 +1,4 @@
-import { Expense, Income, StockItem, StockMove, WorkerPayment } from './types';
+import { Expense, Income, REFUND_SOURCE, StockItem, StockMove, WorkerPayment } from './types';
 
 const AR_MONTHS = [
   'يناير',
@@ -69,30 +69,52 @@ export function getFinance(
 ) {
   const today = todayISO(now);
   const monthKey = today.slice(0, 7);
-  let balance = 0;
-  let monthIncome = 0;
-  let monthExpense = 0;
+  let totalDonations = 0;
+  let totalRefunds = 0;
+  let totalExpensesGross = 0;
+  let monthDonations = 0;
+  let monthRefunds = 0;
+  let monthExpensesGross = 0;
   let todayIncome = 0;
   let todayExpense = 0;
 
+  // التبرعات والإيرادات العادية إيراد، والمرتجع مصروف يخصم من المصروفات.
   for (const i of incomes) {
-    balance += i.amount;
-    if (i.date.startsWith(monthKey)) monthIncome += i.amount;
+    const inMonth = i.date.startsWith(monthKey);
+    if (i.source === REFUND_SOURCE) {
+      totalRefunds += i.amount;
+      if (inMonth) monthRefunds += i.amount;
+    } else {
+      totalDonations += i.amount;
+      if (inMonth) monthDonations += i.amount;
+    }
     if (i.date === today) todayIncome += i.amount;
   }
   for (const e of expenses) {
-    balance -= e.amount;
-    if (e.date.startsWith(monthKey)) monthExpense += e.amount;
+    totalExpensesGross += e.amount;
+    if (e.date.startsWith(monthKey)) monthExpensesGross += e.amount;
     if (e.date === today) todayExpense += e.amount;
   }
+  const totalExpenses = totalExpensesGross - totalRefunds;
+  const monthExpense = monthExpensesGross - monthRefunds;
+  const monthIncome = monthDonations;
+  const balance = totalDonations - totalExpenses;
   const inventoryValue = items.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
   const lowStock = items.filter((i) => i.quantity <= i.minQuantity);
   return {
     today,
     monthKey,
     balance,
+    totalIncome: totalDonations + totalRefunds,
+    totalDonations,
+    totalRefunds,
+    totalExpenses,
+    totalExpensesGross,
     monthIncome,
+    monthDonations,
+    monthRefunds,
     monthExpense,
+    monthExpensesGross,
     monthNet: monthIncome - monthExpense,
     todayIncome,
     todayExpense,
@@ -204,6 +226,14 @@ export function groupIncomesByDonor(incomes: Income[]) {
       items: [...g.items].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
     }))
     .sort((a, b) => b.total - a.total);
+}
+
+// الشهور اللي فيها حركات (YYYY-MM) من الأحدث للأقدم.
+export function dataMonths(incomes: Income[], expenses: Expense[]): string[] {
+  const set = new Set<string>();
+  for (const i of incomes) set.add(i.date.slice(0, 7));
+  for (const e of expenses) set.add(e.date.slice(0, 7));
+  return [...set].sort().reverse();
 }
 
 export function parseAmount(v: string): number {
