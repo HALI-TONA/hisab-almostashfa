@@ -3,7 +3,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme';
 import Icon, { IconName } from './Icon';
 
-export type TabKey = 'home' | 'treasury' | 'income' | 'expenses' | 'inventory' | 'workers';
+export type TabKey =
+  | 'home'
+  | 'treasury'
+  | 'income'
+  | 'expenses'
+  | 'inventory'
+  | 'workers'
+  | 'report';
 
 const TABS: { key: TabKey; label: string; icon: IconName }[] = [
   { key: 'home', label: 'الرئيسية', icon: 'home' },
@@ -12,6 +19,7 @@ const TABS: { key: TabKey; label: string; icon: IconName }[] = [
   { key: 'expenses', label: 'المصاريف', icon: 'receipt' },
   { key: 'inventory', label: 'المخزون', icon: 'cube' },
   { key: 'workers', label: 'العمال', icon: 'users' },
+  { key: 'report', label: 'التقرير', icon: 'chart' },
 ];
 
 export default function TabBar({
@@ -100,7 +108,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '500',
     color: '#C9B8AA',
   },
