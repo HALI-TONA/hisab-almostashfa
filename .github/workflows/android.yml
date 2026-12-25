@@ -52,11 +52,33 @@ jobs:
           fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/debug.keystore
 
+      - name: تقليل حجم APK (أندرويد 32 و 64 بت فقط)
+        run: |
+          sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=armeabi-v7a,arm64-v8a/' android/gradle.properties
+          grep '^reactNativeArchitectures=' android/gradle.properties
+
       - name: بناء APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
+
+      - name: توقيع APK بكل الأنظمة (v1 + v2 + v3)
+        run: |
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          echo "build-tools: $BT"
+          cd android/app/build/outputs/apk/release
+          "${BT}apksigner" sign \
+            --ks "$GITHUB_WORKSPACE/android/app/debug.keystore" \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out app-release-final.apk app-release.apk
+          "${BT}apksigner" verify --verbose --min-sdk-version 21 --max-sdk-version 36 --print-certs app-release-final.apk
+          "${BT}zipalign" -c -P 16 4 app-release-final.apk
 
       - name: تحديث نسخة أندرويد في Releases
         uses: softprops/action-gh-release@v2
@@ -64,8 +86,9 @@ jobs:
           tag_name: android-latest
           name: أحدث نسخة أندرويد
           body: |
-            نسخة جديدة من تطبيق حساب المستشفى.
-            نزّل الملف `app-release.apk` وثبّته فوق النسخة القديمة.
+            نسخة كاملة من تطبيق حساب المستشفى تعمل بدون إنترنت.
+            نزّل الملف `app-release.apk` وثبّته.
+            لو في نسخة قديمة على التلفون امسحها أول مرة، وبعد كده التحديثات بتنزل فوق بعض.
             رقم التحديث: ${{ github.run_number }}
-          files: android/app/build/outputs/apk/release/app-release.apk
+          files: android/app/build/outputs/apk/release/app-release-final.apk
           make_latest: true

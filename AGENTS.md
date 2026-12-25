@@ -14,7 +14,7 @@ Built with Expo (React Native), runs on Android, iOS and web.
 - **المخزون (Inventory):** name, unit, quantity, unit price, minimum quantity, optional expiry date.
   Each item has three actions: توريد (stock in), صرف (stock out), تعديل (edit).
   Stock out cannot go below zero.
-- **العمال والموظفين (Workers):** name, الفئة الوظيفية (job category in الهيكل الوظيفي,
+- **العمال والموظفين (Workers):** name, **الفئة الوظيفية** (job category in الهيكل الوظيفي,
   free text + common suggestions such as مدير عام، محاسب، ممرض), type (ثابت = monthly salary,
   يومية = daily wage), amount. Workers are grouped by job category on the screen.
   Every payment (استلام) is saved as an expense too: "رواتب" for fixed workers,
@@ -41,13 +41,34 @@ white circular FABs. Colors live in `src/theme.ts` (`colors`, `gradients`, `card
 - `src/types.ts` — data types and category/source/job/unit lists.
 - `src/theme.ts` — colors, gradients, shadows, radius, type scale.
 - `src/components/` — `ui.tsx` (Button, Field, ChipRow, Sheet, ConfirmSheet, EmptyState),
-  `Icon.tsx` (SVG icons, no icon font), `TabBar.tsx` (5 tabs).
+  `Icon.tsx` (SVG icons, no icon font — the preview proxy blocks font files),
+  `TabBar.tsx` (5 tabs: الرئيسية، الخزينة، المصاريف، المخزون، العمال).
 - `src/screens/` — `HomeScreen.tsx`, `TreasuryScreen.tsx`, `ExpensesScreen.tsx`,
   `InventoryScreen.tsx`, `WorkersScreen.tsx`.
-- `.github/workflows/web.yml` — builds the web app and publishes it to GitHub Pages on
-  every push to `main` or manual run.
 - `.github/workflows/android.yml` — builds an Android APK and updates the
-  `android-latest` release on every push to `main` or manual run.
+  `android-latest` release asset `app-release.apk` on every push to `main` or manual run.
+  It signs with a fixed key stored in the repository secret `ANDROID_KEYSTORE_BASE64`
+  (store password `android`, alias `androiddebugkey`), then re-signs with apksigner using
+  v1 + v2 + v3 schemes, so it installs on old and new phones and updates install over the
+  old app. A backup of the key is at `~/hisab-release.keystore`. The APK keeps only
+  `armeabi-v7a` and `arm64-v8a` (32-bit and 64-bit phones).
+- The web build/Pages workflow was removed on request: the user wants the APK only.
+
+## Skills
+
+Installed in `.agents/skills/` (via `npx -y skills add <repo> -y`):
+
+- `ui-ux-pro-max`, `brand`, `brand-guidelines`, `design`, `design-system`, `ui-styling`,
+  `banner-design`, `slides`, `theme-factory` — design guidance.
+- `impeccable` — craft floor, polish, critique.
+- `frontend-design`, `mobile-native`, `mobile-ui-design` — UI and mobile rules.
+- `webapp-testing`, `skill-creator` and other Anthropic example skills.
+- `n8n-*` — n8n workflow skills (installed on request; not used by this app).
+- Personas from `msitarzewski/agency-agents` are cloned in `.agents/agency-agents/`
+  (the repo has no SKILL.md files, so the skills CLI could not install it).
+
+Read `impeccable/reference/craft-floor.md` and
+`ui-ux-pro-max/references/pro-rules.md` before UI work.
 
 ## Conventions
 
