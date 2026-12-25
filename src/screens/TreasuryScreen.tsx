@@ -36,6 +36,7 @@ export default function TreasuryScreen({
   expenses,
   incomes,
   onAdd,
+  onUpdateIncome,
   onDeleteIncome,
   onDeleteExpense,
   openAddSignal,
@@ -43,6 +44,7 @@ export default function TreasuryScreen({
   expenses: Expense[];
   incomes: Income[];
   onAdd: (input: IncomeInput) => string | null;
+  onUpdateIncome: (id: string, input: IncomeInput) => string | null;
   onDeleteIncome: (id: string) => void;
   onDeleteExpense: (id: string) => void;
   openAddSignal: number;
@@ -59,14 +61,16 @@ export default function TreasuryScreen({
   const [date, setDate] = useState(todayStr);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [editTarget, setEditTarget] = useState<Income | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
 
-  function openForm() {
-    setTitle('');
-    setSource(INCOME_SOURCES[0]);
-    setAmount('');
-    setDate(todayStr);
-    setNote('');
+  function openForm(target?: Income) {
+    setEditTarget(target ?? null);
+    setTitle(target?.title ?? '');
+    setSource(target?.source ?? INCOME_SOURCES[0]);
+    setAmount(target ? String(target.amount) : '');
+    setDate(target?.date ?? todayStr);
+    setNote(target?.note ?? '');
     setError(null);
     setFormOpen(true);
   }
@@ -81,7 +85,9 @@ export default function TreasuryScreen({
       setError('اكتب التاريخ بصيغة 2026-12-24');
       return;
     }
-    const err = onAdd({ title, source, amount, date, note });
+    const err = editTarget
+      ? onUpdateIncome(editTarget.id, { title, source, amount, date, note })
+      : onAdd({ title, source, amount, date, note });
     if (err) {
       setError(err);
       return;
@@ -127,7 +133,21 @@ export default function TreasuryScreen({
           </Text>
           <View style={styles.balanceRow}>
             <View style={styles.balanceMini}>
-              <Text style={styles.balanceMiniLabel}>إيرادات الشهر</Text>
+              <Text style={styles.balanceMiniLabel}>إجمالي التبرعات</Text>
+              <Text style={styles.balanceMiniValue} numberOfLines={1} adjustsFontSizeToFit>
+                {fmtMoney(f.totalDonations)}
+              </Text>
+            </View>
+            <View style={styles.balanceMini}>
+              <Text style={styles.balanceMiniLabel}>إجمالي المصروفات</Text>
+              <Text style={styles.balanceMiniValue} numberOfLines={1} adjustsFontSizeToFit>
+                {fmtMoney(f.totalExpenses)}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.balanceRow}>
+            <View style={styles.balanceMini}>
+              <Text style={styles.balanceMiniLabel}>تبرعات الشهر</Text>
               <Text style={styles.balanceMiniValue} numberOfLines={1} adjustsFontSizeToFit>
                 {fmtMoney(f.monthIncome)}
               </Text>
@@ -139,6 +159,11 @@ export default function TreasuryScreen({
               </Text>
             </View>
           </View>
+          {f.totalRefunds > 0 ? (
+            <Text style={styles.balanceNote}>
+              المصروفات بعد خصم المرتجع ({fmtMoney(f.totalRefunds)})
+            </Text>
+          ) : null}
         </LinearGradient>
 
         <View style={{ marginTop: 14 }}>
@@ -215,6 +240,19 @@ export default function TreasuryScreen({
                         <Text style={[styles.amount, isIn && { color: colors.success }]}>
                           {isIn ? '+' : '-'} {fmtMoney(t.amount)}
                         </Text>
+                        {isIn ? (
+                          <Pressable
+                            onPress={() => {
+                              const inc = incomes.find((x) => x.id === t.id.split(':')[1]);
+                              if (inc) openForm(inc);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`تعديل ${t.title}`}
+                            style={styles.iconBtn}
+                          >
+                            <Icon name="edit" size={17} color={colors.accent} />
+                          </Pressable>
+                        ) : null}
                         <Pressable
                           onPress={() =>
                             setDeleteTarget({
@@ -226,9 +264,9 @@ export default function TreasuryScreen({
                           }
                           accessibilityRole="button"
                           accessibilityLabel={`حذف ${t.title}`}
-                          style={styles.deleteBtn}
+                          style={styles.iconBtn}
                         >
-                          <Icon name="trash" size={19} color={colors.muted} />
+                          <Icon name="trash" size={18} color={colors.muted} />
                         </Pressable>
                       </View>
                     );
@@ -241,7 +279,7 @@ export default function TreasuryScreen({
       </ScrollView>
 
       <Pressable
-        onPress={openForm}
+        onPress={() => openForm()}
         accessibilityRole="button"
         accessibilityLabel="سجل إيراد"
         style={({ pressed }) => [styles.fab, pressed && { opacity: 0.85 }]}
@@ -251,9 +289,11 @@ export default function TreasuryScreen({
 
       <Sheet
         visible={formOpen}
-        title="إيراد جديد"
+        title={editTarget ? 'تعديل الإيراد' : 'إيراد جديد'}
         onClose={() => setFormOpen(false)}
-        footer={<Button label="حفظ الإيراد" onPress={save} />}
+        footer={
+          <Button label={editTarget ? 'حفظ التعديل' : 'حفظ الإيراد'} onPress={save} />
+        }
       >
         <Field
           label="وصف الإيراد"
@@ -373,6 +413,12 @@ const styles = StyleSheet.create({
     color: colors.onPrimary,
     textAlign: 'right',
   },
+  balanceNote: {
+    fontSize: 12,
+    color: colors.onPrimaryMuted,
+    textAlign: 'right',
+    marginTop: 10,
+  },
   dayHeader: {
     flexDirection: 'row-reverse',
     justifyContent: 'space-between',
@@ -437,8 +483,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: colors.ink,
   },
-  deleteBtn: {
-    width: 40,
+  iconBtn: {
+    width: 36,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
