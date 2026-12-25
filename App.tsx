@@ -8,6 +8,7 @@ import ExpensesScreen from './src/screens/ExpensesScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import IncomeScreen from './src/screens/IncomeScreen';
 import InventoryScreen from './src/screens/InventoryScreen';
+import ReportScreen from './src/screens/ReportScreen';
 import TreasuryScreen from './src/screens/TreasuryScreen';
 import WorkersScreen from './src/screens/WorkersScreen';
 import { useStore } from './src/store';
@@ -55,6 +56,7 @@ export default function App() {
               expenses={store.expenses}
               incomes={store.incomes}
               onAdd={store.addIncome}
+              onUpdateIncome={store.updateIncome}
               onDeleteIncome={store.deleteIncome}
               onDeleteExpense={store.deleteExpense}
               openAddSignal={incomeSignal}
@@ -64,6 +66,7 @@ export default function App() {
             <IncomeScreen
               incomes={store.incomes}
               onAdd={store.addIncome}
+              onUpdateIncome={store.updateIncome}
               onDeleteIncome={store.deleteIncome}
               openAddSignal={incomeSignal}
             />
@@ -96,6 +99,9 @@ export default function App() {
               onPayWorker={store.payWorker}
               openAddSignal={workerSignal}
             />
+          ) : null}
+          {tab === 'report' ? (
+            <ReportScreen incomes={store.incomes} expenses={store.expenses} />
           ) : null}
         </View>
         <TabBar active={tab} onChange={setTab} />
