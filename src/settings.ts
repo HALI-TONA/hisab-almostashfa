@@ -7,12 +7,18 @@ export type AppSettings = {
   theme: ThemePreset;
   hospitalName: string;
   currency: string;
+  monthlyBudget: number;
+  privacyMode: boolean;
+  pin: string;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'brown',
   hospitalName: 'حساب مستشفى الجلدية',
   currency: 'ج.س',
+  monthlyBudget: 0,
+  privacyMode: false,
+  pin: '',
 };
 
 const KEY = 'hisab:settings';
@@ -26,6 +32,14 @@ export function setCurrencySymbol(v: string) {
   currencySymbol = v;
 }
 
+let privacyMode = DEFAULT_SETTINGS.privacyMode;
+export function isPrivacyMode() {
+  return privacyMode;
+}
+export function setPrivacyMode(v: boolean) {
+  privacyMode = v;
+}
+
 export async function readSettings(): Promise<AppSettings> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
@@ -35,6 +49,9 @@ export async function readSettings(): Promise<AppSettings> {
       theme: (parsed?.theme as ThemePreset) || DEFAULT_SETTINGS.theme,
       hospitalName: (parsed?.hospitalName as string) || DEFAULT_SETTINGS.hospitalName,
       currency: (parsed?.currency as string) || DEFAULT_SETTINGS.currency,
+      monthlyBudget: Number(parsed?.monthlyBudget) >= 0 ? Number(parsed?.monthlyBudget) : DEFAULT_SETTINGS.monthlyBudget,
+      privacyMode: typeof parsed?.privacyMode === 'boolean' ? parsed.privacyMode : DEFAULT_SETTINGS.privacyMode,
+      pin: typeof parsed?.pin === 'string' ? parsed.pin : DEFAULT_SETTINGS.pin,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -59,6 +76,7 @@ export function useSettings() {
       if (!alive) return;
       setSettings(s);
       setCurrencySymbol(s.currency);
+      setPrivacyMode(s.privacyMode);
       setReady(true);
     })();
     return () => {
@@ -70,6 +88,7 @@ export function useSettings() {
     const merged = await writeSettings(next);
     setSettings(merged);
     if (next.currency) setCurrencySymbol(next.currency);
+    if (typeof next.privacyMode === 'boolean') setPrivacyMode(next.privacyMode);
     return merged;
   }, []);
 
