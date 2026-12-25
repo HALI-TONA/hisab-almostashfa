@@ -105,7 +105,7 @@ export default function HomeScreen({
           </Text>
           <View style={styles.heroRow}>
             <View style={styles.heroMini}>
-              <Text style={styles.heroMiniLabel}>إيرادات الشهر</Text>
+              <Text style={styles.heroMiniLabel}>تبرعات الشهر</Text>
               <Text style={styles.heroMiniValue} adjustsFontSizeToFit numberOfLines={1}>
                 {fmtMoney(f.monthIncome)}
               </Text>
