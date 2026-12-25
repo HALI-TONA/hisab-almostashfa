@@ -87,6 +87,41 @@ export function Field({
   );
 }
 
+export function SearchField({
+  value,
+  onChangeText,
+  placeholder,
+}: {
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <View style={styles.searchWrap}>
+      <Icon name="search" size={18} color={colors.muted} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder ?? 'ابحث بالاسم أو البيان'}
+        placeholderTextColor="#A89583"
+        style={styles.searchInput}
+        textAlign="right"
+        returnKeyType="search"
+      />
+      {value ? (
+        <Pressable
+          onPress={() => onChangeText('')}
+          accessibilityRole="button"
+          accessibilityLabel="مسح البحث"
+          style={styles.searchClear}
+        >
+          <Icon name="close" size={15} color={colors.muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export function ChipRow({
   options,
   value,
@@ -431,6 +466,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
+    backgroundColor: colors.surfaceAlt,
+  },
+  searchWrap: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 50,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: colors.ink,
+    paddingVertical: 10,
+  },
+  searchClear: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: colors.surfaceAlt,
   },
   sheetContent: {
