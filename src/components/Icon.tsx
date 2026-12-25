@@ -19,7 +19,10 @@ export type IconName =
   | 'briefcase'
   | 'calendar'
   | 'search'
-  | 'chart';
+  | 'chart'
+  | 'chevronLeft'
+  | 'chevronRight'
+  | 'arrowDownLeft';
 
 const ICONS: Record<IconName, ReactNode> = {
   home: (
@@ -131,6 +134,14 @@ const ICONS: Record<IconName, ReactNode> = {
       <Line x1="18" y1="20" x2="18" y2="10" />
       <Line x1="12" y1="20" x2="12" y2="4" />
       <Line x1="6" y1="20" x2="6" y2="14" />
+    </>
+  ),
+  chevronLeft: <Polyline points="15 18 9 12 15 6" />,
+  chevronRight: <Polyline points="9 18 15 12 9 6" />,
+  arrowDownLeft: (
+    <>
+      <Line x1="17" y1="7" x2="7" y2="17" />
+      <Polyline points="17 17 7 17 7 7" />
     </>
   ),
 };
